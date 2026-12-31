@@ -8,26 +8,41 @@ appliquées automatiquement, sans retour arrière.
 
 ## [Non publié]
 
+## [0.3.4] - 2027-01-01
+
+Serveur MCP en lecture seule pour les agents IA, et version corrective de sécurité : Go 1.27.5
+et dépendances montées.
+
+**Mise à jour depuis 0.3.3** : la migration 029 s'applique au démarrage du serveur. Aucun
+changement de l'API des agents, aucun réglage à modifier : la section `mcp` de la configuration
+est facultative et le serveur MCP reste fermé sans elle. Les agents 0.3.3 restent compatibles,
+mais les mettre à jour leur apporte les corrections de Go. Compiler depuis les sources demande
+désormais Go 1.27.5.
+
 ### Ajouté
 
 - Serveur MCP : un agent IA (Claude Code, par exemple) lit les vulnérabilités d'une
   organisation, retrouve le projet d'un dépôt par son URL et obtient les mises à jour
   correctives regroupées par composant. Lecture seule, désactivé par défaut sur l'instance
   (`mcp.enabled`) puis dans chaque organisation, jetons `lotor_mcp_` liés à une organisation
-  (ADR 0066, [`docs/mcp.md`](docs/mcp.md)). Migration 029, sans changement de l'API des agents.
+  (ADR 0066, [`docs/mcp.md`](https://github.com/leblanc-simon/lotor/blob/main/docs/mcp.md)).
+  Migration 029, sans changement de l'API des agents
+  ([#55](https://github.com/leblanc-simon/lotor/pull/55)).
 
 ### Modifié
 
 - Dépendances montées, dont Syft 1.58, Grype 0.124 et open-go-base v1.4.5. La copie corrigée
-  de `github.com/blakesmith/ar` (ADR 0063) est retirée : plus aucune dépendance ne l'utilise.
+  de `github.com/blakesmith/ar` (ADR 0063) est retirée : plus aucune dépendance ne l'utilise
+  ([#56](https://github.com/leblanc-simon/lotor/pull/56)).
 
 ### Sécurité
 
 - Go 1.27.5, minimum désormais exigé par `go.mod` : corrige GO-2026-7037, GO-2026-7038,
   GO-2026-7039, GO-2026-7049, GO-2026-7051 et GO-2026-7052 (`net/http`, `mime/multipart`,
-  `encoding/json`).
+  `encoding/json`) ([#55](https://github.com/leblanc-simon/lotor/pull/55), [#56](https://github.com/leblanc-simon/lotor/pull/56)).
 - `golang.org/x/net` v0.65.0, qui corrige aussi GO-2026-7051 (consommation de processeur
-  excessive dans le traitement des noms IDNA).
+  excessive dans le traitement des noms IDNA)
+  ([#55](https://github.com/leblanc-simon/lotor/pull/55), [#56](https://github.com/leblanc-simon/lotor/pull/56)).
 
 ## [0.3.3] - 2026-11-20
 
@@ -578,7 +593,8 @@ arm64), paquets deb et rpm de l'agent serveur, sommes SHA-256. Installation :
   corrections ([grille](https://github.com/leblanc-simon/lotor/blob/main/docs/accessibilite/grille-rgaa-lot1.md),
   [#14](https://github.com/leblanc-simon/lotor/pull/14)).
 
-[Non publié]: https://github.com/leblanc-simon/lotor/compare/v0.3.3...HEAD
+[Non publié]: https://github.com/leblanc-simon/lotor/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.4
 [0.3.3]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.3
 [0.3.2]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.2
 [0.3.1]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.1
