@@ -18,8 +18,10 @@ appliquées automatiquement, sans retour arrière.
 
 ### Sécurité
 
-- `golang.org/x/net` v0.64.0, qui corrige GO-2026-7051 (consommation de processeur excessive
-  dans le traitement des noms IDNA).
+- Go 1.26.12, minimum désormais exigé par `go.mod` : corrige GO-2026-7037, GO-2026-7039,
+  GO-2026-7049, GO-2026-7051 et GO-2026-7052 (`net/http`, `mime/multipart`).
+- `golang.org/x/net` v0.64.0, qui corrige aussi GO-2026-7051 (consommation de processeur
+  excessive dans le traitement des noms IDNA).
 
 ## [0.3.3] - 2026-11-20
 

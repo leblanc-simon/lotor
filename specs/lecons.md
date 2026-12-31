@@ -5,7 +5,7 @@ les pièges découverts, pour ne pas les reproduire. Une entrée = le constat, p
 
 ## Environnement et outillage
 
-- **Chaîne Go** : `go.mod` fixe `go 1.26.11` (minimum et chaîne de la CI, par
+- **Chaîne Go** : `go.mod` fixe `go 1.26.12` (minimum et chaîne de la CI, par
   `go-version-file`). Une machine avec un Go plus ancien télécharge la bonne chaîne d'elle-même
   (`GOTOOLCHAIN=auto`) ; ne pas modifier la directive pour s'adapter à la machine. Une
   machine avec un Go plus récent (1.27) compile avec lui : `make vuln` en local ne voit
