@@ -16,11 +16,17 @@ appliquées automatiquement, sans retour arrière.
   (`mcp.enabled`) puis dans chaque organisation, jetons `lotor_mcp_` liés à une organisation
   (ADR 0066, [`docs/mcp.md`](docs/mcp.md)). Migration 029, sans changement de l'API des agents.
 
+### Modifié
+
+- Dépendances montées, dont Syft 1.58, Grype 0.124 et open-go-base v1.4.5. La copie corrigée
+  de `github.com/blakesmith/ar` (ADR 0063) est retirée : plus aucune dépendance ne l'utilise.
+
 ### Sécurité
 
-- Go 1.26.12, minimum désormais exigé par `go.mod` : corrige GO-2026-7037, GO-2026-7039,
-  GO-2026-7049, GO-2026-7051 et GO-2026-7052 (`net/http`, `mime/multipart`).
-- `golang.org/x/net` v0.64.0, qui corrige aussi GO-2026-7051 (consommation de processeur
+- Go 1.27.5, minimum désormais exigé par `go.mod` : corrige GO-2026-7037, GO-2026-7038,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051 et GO-2026-7052 (`net/http`, `mime/multipart`,
+  `encoding/json`).
+- `golang.org/x/net` v0.65.0, qui corrige aussi GO-2026-7051 (consommation de processeur
   excessive dans le traitement des noms IDNA).
 
 ## [0.3.3] - 2026-11-20

@@ -93,7 +93,7 @@ hors ligne, licences, recherche à une date passée, inscription) ; évolutions 
 
 ## Développement
 
-Prérequis : Go 1.26, `make`, PostgreSQL 16 pour les tests d'intégration
+Prérequis : Go 1.27, `make`, PostgreSQL 16 pour les tests d'intégration
 (`docker compose -f deploy/compose.yaml up -d`).
 
 ```bash

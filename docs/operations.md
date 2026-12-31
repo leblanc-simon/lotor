@@ -18,7 +18,7 @@ Sommaire : installation ([développement](#installation-de-développement),
 
 ## Installation de développement
 
-Prérequis : Go 1.26 (la chaîne exacte est téléchargée d'après `go.mod`), `make`,
+Prérequis : Go 1.27 (la chaîne exacte est téléchargée d'après `go.mod`), `make`,
 PostgreSQL 16 ou plus.
 
 1. PostgreSQL : `docker compose -f deploy/compose.yaml up -d` démarre un PostgreSQL 16 et

@@ -1,6 +1,7 @@
 # 0063 — Copie corrigée de `github.com/blakesmith/ar` par une directive `replace`
 
-- Statut : Accepté
+- Statut : Accepté, copie retirée le 31 décembre 2026 (condition de retrait remplie : Syft 1.58,
+  Grype 0.124 et nfpm 2.49 ne dépendent plus du module)
 - Date : 2026-11-08
 - Lot : hors lot
 
