@@ -1,7 +1,7 @@
 # Lots techniques
 
 Le [cahier des charges](../docs/cahier-des-charges.md) découpe le produit en trois lots
-fonctionnels. Ce dossier les décline en 29 lots techniques, chacun assez petit pour être
+fonctionnels. Ce dossier les décline en 30 lots techniques, chacun assez petit pour être
 réalisé, relu et fusionné seul. L'[architecture de référence](architecture.md) fait autorité
 sur les choix techniques ; une fiche de lot précise le quoi et le comment d'une étape.
 
@@ -70,6 +70,7 @@ sur les choix techniques ; une fiche de lot précise le quoi et le comment d'une
 | [T25](lots/T25-sso-oidc.md) | SSO OIDC | 3 | T18 | À faire |
 | [T27](lots/T27-paquet-serveur.md) | Paquet deb du serveur | 3 | T18 | Terminé |
 | [T28](lots/T28-inscription.md) | Inscription | 3 | T18 | Terminé |
+| [T29](lots/T29-serveur-mcp.md) | Serveur MCP | 3 | T18 | Terminé |
 | [T26](lots/T26-publication-v1.md) | Publication de la v1.0 | 3 | T19 à T25, T27 | À faire |
 
 ## Ordre de réalisation
@@ -106,10 +107,11 @@ flowchart LR
         T25
         T27
         T28
+        T29
         T26
     end
     T11 --> T16
-    T18 --> T19 & T20 & T21 & T22 & T23 & T25 & T27 & T28
+    T18 --> T19 & T20 & T21 & T22 & T23 & T25 & T27 & T28 & T29
     T20 & T21 & T22 & T24 & T25 & T27 & T28 --> T26
 ```
 

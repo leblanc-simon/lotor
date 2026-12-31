@@ -26,7 +26,7 @@ func (h *userAPI) ImportArchive(w http.ResponseWriter, r *http.Request, _ userap
 		problem.Write(w, r, h.Catalog, http.StatusForbidden, keyForbidden, nil)
 		return
 	}
-	p, _ := r.Context().Value(userKey{}).(account.TokenPrincipal)
+	p, _ := PrincipalFrom(r.Context())
 	actor := audit.Actor{UserID: p.UserID, Email: p.Email, RequestID: middleware.RequestIDFrom(r.Context())}
 	body := http.MaxBytesReader(w, r.Body, h.Ingest.MaxArchive())
 	im := &ingest.Importer{Ingest: h.Ingest, Agents: h.Agents, Logger: h.Logger}

@@ -54,6 +54,8 @@ const (
 	OrgLanguageChanged      Action = "org.language_changed"
 	OrgArchived             Action = "org.archived"
 	OrgUnarchived           Action = "org.unarchived"
+	OrgMCPEnabled           Action = "org.mcp_enabled"
+	OrgMCPDisabled          Action = "org.mcp_disabled"
 	MemberAdded             Action = "member.added"
 	MemberRoleChanged       Action = "member.role_changed"
 	MemberRemoved           Action = "member.removed"
@@ -117,7 +119,7 @@ func Actions() []Action {
 		AccountBootstrapped, AccountRescueTOTPReset, AccountLocked,
 		AccountSignedUp, SignupRequested, SignupCodeCreated, SignupCodeRevoked,
 		RecoveryCodeUsed, RecoveryCodeFailed, RecoveryCodesGenerated, AccountTOTPReconfigured,
-		OrgCreated, OrgRenamed, OrgLanguageChanged, OrgArchived, OrgUnarchived,
+		OrgCreated, OrgRenamed, OrgLanguageChanged, OrgArchived, OrgUnarchived, OrgMCPEnabled, OrgMCPDisabled,
 		MemberAdded, MemberRoleChanged, MemberRemoved,
 		MemberInvited, InvitationRevoked, InvitationAccepted, InvitationDeclined,
 		TeamCreated, TeamRenamed, TeamDeleted, TeamMemberAdded, TeamMemberRoleChanged, TeamMemberRemoved, ProjectTeamChanged,

@@ -101,6 +101,7 @@ flash:
   member_updated: The member's role is changed.
   member_removed: The member is removed from the organization.
   org_saved: The organization settings are saved.
+  org_mcp_saved: AI agent access is saved and applies from now on.
   license_policy_saved: "The license policy is saved; the projects are being re-evaluated."
   org_created: The organization is created.
   org_archived: The organization is archived; its members no longer have access.
@@ -235,6 +236,7 @@ validation:
   project_archived: This project is archived; unarchive it to edit it.
   agent_name_taken: An active agent of the organization already has this name.
   token_expiry_invalid: Choose one of the offered validity periods.
+  token_org_invalid: Choose an organization you belong to where AI agent access is enabled.
   token_max_uses_invalid: The number of uses is between 1 and 10,000.
   agent_disabled: This agent is disabled.
   agent_version_invalid: The agent version is 64 characters at most, without spaces.
@@ -486,6 +488,12 @@ org_settings:
   heading: Organization settings
   lead: The organization's name and default language.
   form_title: Organization
+  mcp_title: AI agent access (MCP)
+  mcp_lead: "A member can create a token that lets an AI agent read this organization's vulnerabilities, components and triage decisions, within the member's own rights. The agent cannot change anything."
+  mcp_warning_title: Data read by an agent may leave your infrastructure
+  mcp_warning_text: "An AI agent sends what it reads to its model provider, triage comments included. Enable this access only if your organization accepts it."
+  mcp_enabled: Allow read access by AI agents
+  mcp_submit: Save AI agent access
 
 audit:
   title: Audit log
@@ -540,6 +548,8 @@ audit:
     org_renamed: "Organization renamed from “{{.D_from}}” to “{{.D_to}}”"
     org_language_changed: "Organization default language: {{.D_from}} → {{.D_to}}"
     org_archived: "Organization {{.Target}} archived"
+    org_mcp_enabled: "AI agent access (MCP) enabled for organization {{.Target}}"
+    org_mcp_disabled: "AI agent access (MCP) disabled for organization {{.Target}}"
     org_unarchived: "Organization {{.Target}} reactivated"
     member_added: "{{.Target}} added with the role {{.D_role}}"
     member_role_changed: "Role of {{.Target}}: {{.D_from}} → {{.D_to}}"
@@ -666,7 +676,48 @@ admin_org:
   archive: Archive
   unarchive: Reactivate
 
+mcp:
+  tool:
+    get_overview: Security overview
+    list_projects: Projects
+    list_findings: Project findings
+    get_finding: Finding details
+    get_vulnerability: Vulnerability details
+    search_components: Component search
+    list_fixes: Corrective upgrades
+
 error:
+  mcp:
+    disabled:
+      title: AI agent access disabled
+      text: "This organization does not allow access by AI agents. An administrator can enable it in the organization settings."
+    origin:
+      title: Origin refused
+      text: "The web page calling the MCP server comes from an origin that is not allowed (cors.allowed_origins)."
+    batch:
+      title: Batch refused
+      text: "The MCP server accepts a single JSON-RPC message per request."
+    project_not_found:
+      title: Project not found
+      text: "No visible project has this identifier. Look it up with list_projects."
+    finding_not_found:
+      title: Finding not found
+      text: "This project has no finding with this identifier. Look it up with list_findings."
+    vulnerability_not_found:
+      title: Unknown vulnerability
+      text: "The catalog does not know this vulnerability: it affects no analyzed component, or its identifier is wrong."
+    ref_invalid:
+      title: Unknown or ambiguous ref
+      text: "No active ref of this project has this name, or several do. Give the id read in refs."
+    argument_invalid:
+      title: Argument refused
+      text: "Value refused for {{.Argument}}. Accepted values: {{.Allowed}}."
+    timeout:
+      title: Time limit exceeded
+      text: "The read exceeded the allowed time. Narrow the request or try again later."
+    too_large:
+      title: Response too large
+      text: "The response exceeds the allowed size, even reduced to one item. Narrow the request."
   archive:
     invalid:
       title: Unreadable archive
@@ -820,7 +871,7 @@ error:
       text: The account that owns this token is deactivated; its tokens are refused.
     invalid:
       title: Token refused
-      text: "The token presented is missing, malformed or unknown. Check that it is complete (lotor_agt_…, lotor_enr_… or lotor_pat_…) and suits this operation."
+      text: "The token presented is missing, malformed or unknown. Check that it is complete (lotor_agt_…, lotor_enr_…, lotor_pat_… or lotor_mcp_…) and suits this operation."
     revoked:
       title: Token revoked
       text: This token has been revoked. Ask an administrator of the organization for a new one.
@@ -1754,6 +1805,14 @@ tokens:
   name_hint: A name that says what it is for (script, continuous integration…).
   scope_hint: "Read only: search and export, in the organizations you belong to at the time of each request."
   create: Create the token
+  col_scope: Scope
+  type_pat: Personal API
+  type_mcp: AI agent (MCP)
+  scope_personal: "Personal API: all your organizations"
+  scope_mcp: "AI agent (MCP): {{.Org}}"
+  scope_mcp_hint: An AI agent token only opens the MCP server of one organization that enabled it.
+  mcp_usage: "Give it to an AI agent: it reads the vulnerabilities of {{.Org}} with your rights and cannot change anything."
+  mcp_connect: "To connect Claude Code, run this command:"
   expiry_7: 7 days
   expiry_30: 30 days
   expiry_90: 90 days

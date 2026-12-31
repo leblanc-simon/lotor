@@ -38,6 +38,11 @@ func TestCheck(t *testing.T) {
 		{"agent importe db", "internal/hostagent", []string{mod + "/internal/db"}, true},
 		{"client agent importe inventory", "internal/agentclient", []string{mod + "/internal/inventory"}, true},
 		{"agent importe sbom", "internal/repoagent", []string{mod + "/internal/sbom"}, false},
+		{"serveur MCP importe son SDK", "internal/mcp", []string{mcpSDK + "/mcp"}, false},
+		{"client de test MCP", "internal/mcp/mcptest", []string{mcpSDK + "/mcp"}, false},
+		{"SDK MCP dans web", "internal/web", []string{mcpSDK + "/mcp"}, true},
+		{"web importe mcp", "internal/web", []string{mod + "/internal/mcp"}, false},
+		{"métier importe mcp", "internal/finding", []string{mod + "/internal/mcp"}, true},
 		{"forge importe agentclient", "internal/forge", []string{mod + "/internal/agentclient"}, false},
 	}
 	for _, c := range cases {

@@ -49,6 +49,9 @@ type Organization struct {
 	DefaultLanguage string
 	ArchivedAt      *time.Time
 	CreatedAt       time.Time
+	// MCPEnabled : un administrateur a ouvert l'organisation aux agents IA par le serveur
+	// MCP (ADR 0066) ; sans effet si l'instance ne l'autorise pas (mcp.enabled).
+	MCPEnabled bool
 }
 
 // Member est l'appartenance d'un compte à une organisation.
@@ -189,14 +192,14 @@ func isUnique(err error) bool {
 }
 
 func getOrg(ctx context.Context, tx *db.OrgTx, lock bool) (Organization, error) {
-	query := `SELECT id, slug, name, default_language, archived_at, created_at FROM organizations`
+	query := `SELECT id, slug, name, default_language, archived_at, created_at, mcp_enabled FROM organizations`
 	if lock {
 		query += ` FOR UPDATE`
 	}
 	var o Organization
 	var archived sql.NullTime
 	// La RLS ne laisse voir que l'organisation déclarée : pas de filtre ici.
-	err := tx.QueryRowContext(ctx, query).Scan(&o.ID, &o.Slug, &o.Name, &o.DefaultLanguage, &archived, &o.CreatedAt)
+	err := tx.QueryRowContext(ctx, query).Scan(&o.ID, &o.Slug, &o.Name, &o.DefaultLanguage, &archived, &o.CreatedAt, &o.MCPEnabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Organization{}, ErrNotFound
 	}

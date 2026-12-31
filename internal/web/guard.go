@@ -64,6 +64,7 @@ func orgRoutes(id *identity) []orgRoute {
 		{post, "/invitations/{invitationID}/revoke", tenant.PermMembersManage, targetOrg, id.revokeInvitation},
 		{get, "/settings", tenant.PermOrgManage, targetOrg, id.orgSettings},
 		{post, "/settings", tenant.PermOrgManage, targetOrg, id.saveOrgSettings},
+		{post, "/settings/mcp", tenant.PermOrgManage, targetOrg, id.saveOrgMCP},
 		{get, "/audit", tenant.PermOrgManage, targetOrg, id.orgAudit},
 		{post, "/teams", tenant.PermTeamsManage, targetOrg, id.createTeam},
 		{get, "/triage", tenant.PermTriageOrg, targetOrg, id.orgTriage},

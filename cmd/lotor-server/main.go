@@ -35,6 +35,7 @@ import (
 	"leblanc.io/lotor/internal/license"
 	"leblanc.io/lotor/internal/locale"
 	"leblanc.io/lotor/internal/mailer"
+	"leblanc.io/lotor/internal/mcp"
 	"leblanc.io/lotor/internal/notify"
 	"leblanc.io/lotor/internal/org"
 	"leblanc.io/lotor/internal/policy"
@@ -209,6 +210,13 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	vulndbScreen := web.VulnDBOptions{MaxAge: cfg.VulnDB.MaxAge, Offline: cfg.VulnDB.Offline, ListingURL: cfg.VulnDB.ListingURL,
 		SyncInterval: cfg.VulnDB.SyncInterval, MaxArchive: config.MiB(cfg.VulnDB.MaxArchiveMiB),
 		UploadTimeout: cfg.VulnDB.DownloadTimeout}
+	// Fermé par défaut : la route n'existe pas sans mcp.enabled.
+	var mcpServer *mcp.Options
+	if cfg.MCP.Enabled {
+		mcpServer = &mcp.Options{Accounts: accounts, Orgs: orgs, Projects: projects, Findings: findings, Triage: triager,
+			Search: searcher, Dashboard: dash, Registry: registry, Version: version, PublicURL: cfg.Web.PublicURL,
+			Timeout: cfg.MCP.Timeout, RateLimit: cfg.MCP.RateLimit, FailureRateLimit: cfg.MCP.FailureRateLimit}
+	}
 	router, err := web.NewRouter(web.RouterOptions{
 		Logger:         logger,
 		Catalog:        catalog,
@@ -247,6 +255,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			LoginRateLimit:        cfg.Login.RateLimit,
 			SessionMaxAge:         cfg.Login.SessionMaxAge,
 			ForbidExternalAI:      cfg.AI.ForbidExternal,
+			MCP:                   cfg.MCP.Enabled,
 			ContainerArchiveAfter: cfg.Containers.ArchiveAfter,
 		},
 		AgentAPI: &api.AgentOptions{
@@ -276,6 +285,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			RateLimit:        cfg.UserAPI.RateLimit,
 			FailureRateLimit: cfg.UserAPI.FailureRateLimit,
 		},
+		MCP: mcpServer,
 	})
 	if err != nil {
 		return err

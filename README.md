@@ -111,6 +111,7 @@ Except for the getting started guide, the documentation is written in French.
 - [Technical work packages](specs/README.md)
 - [User guide](docs/utilisation.md)
 - [Notifications](docs/notifications.md)
+- [MCP server for AI agents](docs/mcp.md)
 - [Operations](docs/operations.md)
 - [Benchmarks](docs/benchmarks.md)
 - [Changelog](CHANGELOG.md)

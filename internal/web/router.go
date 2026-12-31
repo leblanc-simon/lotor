@@ -18,6 +18,7 @@ import (
 	apiv1 "leblanc.io/lotor/internal/api"
 	"leblanc.io/lotor/internal/api/problem"
 	"leblanc.io/lotor/internal/locale"
+	"leblanc.io/lotor/internal/mcp"
 	"leblanc.io/lotor/internal/render"
 	"leblanc.io/lotor/internal/web/middleware"
 )
@@ -46,6 +47,9 @@ type RouterOptions struct {
 	// UserAPI monte l'API utilisateur (catalogue, journal et mandataires repris du
 	// routeur) ; nil, elle n'a aucune opération.
 	UserAPI *apiv1.UserOptions
+	// MCP monte le serveur MCP (T29 ; catalogue, journal, mandataires et origines repris du
+	// routeur) ; nil, la route répond 404.
+	MCP *mcp.Options
 
 	// extraUI ajoute des routes à l'interface (tests du paquet).
 	extraUI func(chi.Router)
@@ -173,6 +177,7 @@ func NewRouter(o RouterOptions) (http.Handler, error) {
 			middleware.Language(o.Catalog, middleware.LanguageSources{}),
 		)
 	}
+	cors := corsx.New(o.CORS)
 	apiNotFound := problem.Handler(o.Catalog, http.StatusNotFound, problem.KeyNotFound)
 	apiNotAllowed := problem.Handler(o.Catalog, http.StatusMethodNotAllowed, problem.KeyMethodNotAllowed)
 
@@ -210,13 +215,20 @@ func NewRouter(o RouterOptions) (http.Handler, error) {
 		// API utilisateur (/api/v1/orgs/{org}/…, jeton personnel) : la chaîne du groupe
 		// (CORS compris) s'applique au montage (With), avant le routage, pour les requêtes
 		// préliminaires et pour une route inconnue.
-		r.With(append(chi.Middlewares{corsx.Middleware(o.CORS)}, api("user")...)...).Route("/orgs/{org}", func(r chi.Router) {
+		r.With(append(chi.Middlewares{cors.Handler}, api("user")...)...).Route("/orgs/{org}", func(r chi.Router) {
 			r.NotFound(apiNotFound.ServeHTTP)
 			r.MethodNotAllowed(apiNotAllowed.ServeHTTP)
 			if o.UserAPI != nil {
 				uo := *o.UserAPI
 				uo.Catalog, uo.Logger, uo.TrustedProxies = o.Catalog, o.Logger, o.TrustedProxies
 				if mountErr := apiv1.MountUser(r, uo); mountErr != nil {
+					err = mountErr
+				}
+			}
+			if o.MCP != nil {
+				mo := *o.MCP
+				mo.Catalog, mo.Logger, mo.TrustedProxies, mo.OriginAllowed = o.Catalog, o.Logger, o.TrustedProxies, cors.OriginAllowed
+				if mountErr := mcp.Mount(r, mo); mountErr != nil {
 					err = mountErr
 				}
 			}

@@ -5,7 +5,7 @@ les pièges découverts, pour ne pas les reproduire. Une entrée = le constat, p
 
 ## Environnement et outillage
 
-- **Chaîne Go** : `go.mod` fixe `go 1.26.11` (minimum et chaîne de la CI, par
+- **Chaîne Go** : `go.mod` fixe `go 1.26.12` (minimum et chaîne de la CI, par
   `go-version-file`). Une machine avec un Go plus ancien télécharge la bonne chaîne d'elle-même
   (`GOTOOLCHAIN=auto`) ; ne pas modifier la directive pour s'adapter à la machine. Une
   machine avec un Go plus récent (1.27) compile avec lui : `make vuln` en local ne voit
@@ -1185,3 +1185,25 @@ les pièges découverts, pour ne pas les reproduire. Une entrée = le constat, p
   l'identifiant de l'enregistrement dans la structure `OperatingSystem` passée ; partagée
   entre deux bases, la seconde échoue (contrainte d'unicité). `openTestDB` copie chaque
   système par base.
+
+## Serveur MCP (T29)
+
+- **Jetons préfixés par leur nature** : le préfixe n'est pas couvert par l'empreinte du secret.
+  Deux natures dans une même table se distinguent par une colonne, critère de la requête ;
+  sinon récrire `lotor_mcp_` en `lotor_pat_` change les droits du jeton.
+- **Handlers appelés par une bibliothèque** : le SDK MCP exécute les outils dans ses propres
+  goroutines. Le middleware qui reprend les paniques ne les voit pas (une panique arrêterait le
+  serveur) et l'annulation de la requête n'arrive pas toujours : reprise et délai se posent
+  dans l'enveloppe de l'outil.
+- **« Version postérieure » n'est pas « version corrigée »** : avec des correctifs dans plusieurs
+  branches (1.2.5 et 2.0.1), 2.0.0 est postérieure à 1.2.5 et reste vulnérable.
+- **Listes en Go, schéma JSON** : une slice nil devient `null`, que le schéma de sortie refuse ;
+  toujours l'initialiser vide.
+- **Lots JSON-RPC** : une requête HTTP peut en porter des centaines ; une limite de débit par
+  requête ne les compte pas.
+- **Mémoire des tests de `internal/web`** : avec `-race` et l'étiquette `integration`, le
+  processus de test dépasse 11 Go (constaté aussi sur `main` avant T29), alors qu'aucun test ne
+  dépasse 1 Go seul parmi ceux mesurés : c'est leur cumul. Sur un poste de 30 Go sans échange, le
+  noyau l'a arrêté deux fois, et l'application qui l'avait lancé avec. En local : ne rien lancer
+  de lourd en parallèle, répartir les tests en plusieurs processus et poser un plafond
+  (`systemd-run --user --scope -p MemoryMax=…`). Cause du cumul non recherchée.
