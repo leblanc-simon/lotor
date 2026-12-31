@@ -217,6 +217,8 @@ La recherche répond aux trois questions qui motivent l'outil : qui utilise ce c
 
 Toutes les recherches se combinent avec des filtres (type de projet, étiquette, équipe, origine `syft` ou `ia`, KEV, sévérité) et existent à l'identique dans l'API REST ; elles ne sortent jamais de l'organisation de l'utilisateur.
 
+**Accès des agents IA** : un serveur MCP en lecture seule donne à un agent IA les constats, les composants et les mises à jour correctives d'une organisation, avec les droits du compte qui l'autorise. Désactivé par défaut, il s'active sur l'instance puis dans chaque organisation, puisque les données lues peuvent partir chez un fournisseur de modèle externe.
+
 **Tableaux de bord**
 
 - Global : constats ouverts par sévérité, vulnérabilités KEV ouvertes, tendance sur 90 jours, projets les plus exposés, composants vulnérables les plus répandus, agents muets, délai médian de correction par sévérité.
@@ -286,7 +288,7 @@ Trois lots livrés dans l'ordre : le premier, sans IA, rend déjà l'outil utile
 | --- | --- | --- |
 | Lot 1 · MVP inventaire | Agent serveur Linux ; agent dépôt en mode Syft seul ; ingestion CycloneDX et SPDX ; analyse Grype quotidienne ; recherche par composant et CVE ; tableau de bord FR et EN ; organisations isolées ; comptes locaux et TOTP | Parc pilote inventorié et interrogé |
 | Lot 2 · IA et triage | Enrichissement IA prouvé ; conteneurs en projets enfants ; triage et VEX ; politiques et alertes ; équipes et droits ; différences d'instantanés | Aucun ajout IA sans preuve vérifiée |
-| Lot 3 · Ouverture | Envoi vers Dependency-Track ; licences avec Grant ; recherche à une date passée ; agent Windows ; mode hors ligne ; SBOM signés ; SSO OIDC | v1.0 publiée et documentée |
+| Lot 3 · Ouverture | Envoi vers Dependency-Track ; licences avec Grant ; recherche à une date passée ; agent Windows ; mode hors ligne ; SBOM signés ; SSO OIDC ; serveur MCP pour les agents IA | v1.0 publiée et documentée |
 
 L'agent de dépôt démarre en mode Syft seul au lot 1 : toute la chaîne est validée avant d'y ajouter l'enrichissement IA. Les organisations isolées entrent dès le lot 1 : les ajouter après coup obligerait à reprendre tout le schéma de données. Les comptes locaux avec TOTP obligatoire aussi : c'est la seule connexion possible avant le SSO OIDC, au lot 3.
 
@@ -310,6 +312,7 @@ Dix décisions ont été prises le 31 octobre 2026, et celles du lot 2 le 1er no
 | Identité d'un projet enfant | Projet Compose et service si présents, sinon nom du conteneur ; archivage après 7 jours d'absence ; containerd seul au lot 3 |
 | Équipes (lot 2) | Équipe « Général » pour l'existant ; rôle d'organisation membre ou administrateur, droits sur les projets par rôle d'équipe ; ajout d'un membre par invitation |
 | Rétention des instantanés | 90 jours complets, puis un par mois sans limite de durée |
+| Accès des agents IA (31 décembre 2026) | Serveur MCP intégré, lecture seule, jetons liés à une organisation, activation par organisation (T29, ADR 0066) |
 
 **Points ouverts**
 

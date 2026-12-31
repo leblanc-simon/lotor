@@ -347,7 +347,7 @@ pas exposer publiquement :
 | --- | --- |
 | `/healthz` | vivacité : le processus répond (200), indépendamment de la base |
 | `/readyz` | disponibilité : 200 si la base répond et si le schéma est à jour ; 503 sinon, avec la vérification en échec, et 503 dès le début d'un arrêt. Sur une instance à workers (`workers.enabled`), 503 aussi tant qu'aucune base de vulnérabilités n'est chargée (vérification `vulndb`). |
-| `/metrics` | métriques Prometheus : `lotor_http_requests_total` et `lotor_http_request_duration_seconds` (par groupe de routes, méthode, motif de route, statut), file de traitements (`lotor_jobs`, `lotor_job_*`, voir « Traitements »), base de vulnérabilités (`lotor_vulndb_target_age_seconds`, `lotor_vulndb_stale`, `lotor_vulndb_loaded`, voir « Base de vulnérabilités »), pool de connexions (`go_sql_*`), processus et moteur Go |
+| `/metrics` | métriques Prometheus : `lotor_http_requests_total` et `lotor_http_request_duration_seconds` (par groupe de routes, méthode, motif de route, statut), file de traitements (`lotor_jobs`, `lotor_job_*`, voir « Traitements »), serveur MCP (`lotor_mcp_*`, voir « Serveur MCP »), base de vulnérabilités (`lotor_vulndb_target_age_seconds`, `lotor_vulndb_stale`, `lotor_vulndb_loaded`, voir « Base de vulnérabilités »), pool de connexions (`go_sql_*`), processus et moteur Go |
 
 ## Traitements
 
@@ -991,7 +991,8 @@ La recherche transverse (`/o/<slug>/search`, T09, ADR 0024) et l'API utilisateur
   SCHEMA public;` (la migration les trouve alors déjà présentes).
 - **Jetons d'accès personnels** (`lotor_pat_…`, ADR 0025) : chaque compte les crée et les
   révoque depuis « Mon compte » → « Jetons d'accès » (7 jours à 1 an, 20 actifs au plus,
-  secret affiché une seule fois). Lecture seule, sur les organisations dont le compte est
+  secret affiché une seule fois). Lecture, et import d'archives hors ligne pour qui a
+  `agent.manage` (T23), sur les organisations dont le compte est
   membre **au moment de la requête** : retirer un membre lui coupe l'accès sans toucher à
   ses jetons. Un compte désactivé voit ses jetons refusés. Création et révocation figurent
   au journal d'audit de l'instance ; les jetons ne sont jamais journalisés.
@@ -1005,6 +1006,23 @@ La recherche transverse (`/o/<slug>/search`, T09, ADR 0024) et l'API utilisateur
 - **Performance** : `make bench-search` mesure la recherche sur le jeu de référence
   (`docs/benchmarks.md`). Sur une grosse organisation, un `ANALYZE` après une première
   ingestion massive aide le planificateur à choisir les index de recherche.
+
+## Serveur MCP
+
+Accès en lecture seule des agents IA aux vulnérabilités d'une organisation (T29, ADR 0066) ;
+usage et avertissement sur la sortie des données : [`mcp.md`](mcp.md).
+
+- **Activation** : `mcp.enabled` (`LOTOR_MCP_ENABLED`, faux par défaut) sur l'instance, puis
+  par chaque organisation dans ses paramètres. Point d'accès :
+  `POST /api/v1/orgs/<slug>/mcp`, sans session, sans rien à installer.
+- **Bornes** : `mcp.rate_limit` (120) requêtes par minute et par jeton,
+  `mcp.failure_rate_limit` (30) jetons refusés par minute et par IP, `mcp.timeout` (30 s) par
+  appel, qui doit rester inférieur à `http.write_timeout` quand celui-ci n'est pas nul.
+- **Mandataire** : rien de particulier ; les réponses sont du JSON ordinaire, sans flux.
+- **Supervision** : `lotor_mcp_tool_calls_total{tool,outcome}` (`ok`, `refused` pour un appel
+  mal formé ou un délai dépassé, `error` pour une erreur interne) et
+  `lotor_mcp_tool_duration_seconds{tool}`. Le journal donne l'outil, l'issue, la durée, le
+  nombre de résultats et l'identifiant public du jeton, jamais les arguments ni le contenu.
 
 ## Tableau de bord
 

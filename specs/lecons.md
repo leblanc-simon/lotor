@@ -1185,3 +1185,19 @@ les pièges découverts, pour ne pas les reproduire. Une entrée = le constat, p
   l'identifiant de l'enregistrement dans la structure `OperatingSystem` passée ; partagée
   entre deux bases, la seconde échoue (contrainte d'unicité). `openTestDB` copie chaque
   système par base.
+
+## Serveur MCP (T29)
+
+- **Jetons préfixés par leur nature** : le préfixe n'est pas couvert par l'empreinte du secret.
+  Deux natures dans une même table se distinguent par une colonne, critère de la requête ;
+  sinon récrire `lotor_mcp_` en `lotor_pat_` change les droits du jeton.
+- **Handlers appelés par une bibliothèque** : le SDK MCP exécute les outils dans ses propres
+  goroutines. Le middleware qui reprend les paniques ne les voit pas (une panique arrêterait le
+  serveur) et l'annulation de la requête n'arrive pas toujours : reprise et délai se posent
+  dans l'enveloppe de l'outil.
+- **« Version postérieure » n'est pas « version corrigée »** : avec des correctifs dans plusieurs
+  branches (1.2.5 et 2.0.1), 2.0.0 est postérieure à 1.2.5 et reste vulnérable.
+- **Listes en Go, schéma JSON** : une slice nil devient `null`, que le schéma de sortie refuse ;
+  toujours l'initialiser vide.
+- **Lots JSON-RPC** : une requête HTTP peut en porter des centaines ; une limite de débit par
+  requête ne les compte pas.

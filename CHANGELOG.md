@@ -8,6 +8,14 @@ appliquées automatiquement, sans retour arrière.
 
 ## [Non publié]
 
+### Ajouté
+
+- Serveur MCP : un agent IA (Claude Code, par exemple) lit les vulnérabilités d'une
+  organisation, retrouve le projet d'un dépôt par son URL et obtient les mises à jour
+  correctives regroupées par composant. Lecture seule, désactivé par défaut sur l'instance
+  (`mcp.enabled`) puis dans chaque organisation, jetons `lotor_mcp_` liés à une organisation
+  (ADR 0066, [`docs/mcp.md`](docs/mcp.md)). Migration 029, sans changement de l'API des agents.
+
 ## [0.3.3] - 2026-11-20
 
 Version corrective du serveur : la correspondance des vulnérabilités suit les données de la
