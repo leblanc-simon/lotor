@@ -1201,3 +1201,9 @@ les pièges découverts, pour ne pas les reproduire. Une entrée = le constat, p
   toujours l'initialiser vide.
 - **Lots JSON-RPC** : une requête HTTP peut en porter des centaines ; une limite de débit par
   requête ne les compte pas.
+- **Mémoire des tests de `internal/web`** : avec `-race` et l'étiquette `integration`, le
+  processus de test dépasse 11 Go (constaté aussi sur `main` avant T29), alors qu'aucun test ne
+  dépasse 1 Go seul parmi ceux mesurés : c'est leur cumul. Sur un poste de 30 Go sans échange, le
+  noyau l'a arrêté deux fois, et l'application qui l'avait lancé avec. En local : ne rien lancer
+  de lourd en parallèle, répartir les tests en plusieurs processus et poser un plafond
+  (`systemd-run --user --scope -p MemoryMax=…`). Cause du cumul non recherchée.
