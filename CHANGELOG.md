@@ -16,6 +16,11 @@ appliquées automatiquement, sans retour arrière.
   (`mcp.enabled`) puis dans chaque organisation, jetons `lotor_mcp_` liés à une organisation
   (ADR 0066, [`docs/mcp.md`](docs/mcp.md)). Migration 029, sans changement de l'API des agents.
 
+### Sécurité
+
+- `golang.org/x/net` v0.64.0, qui corrige GO-2026-7051 (consommation de processeur excessive
+  dans le traitement des noms IDNA).
+
 ## [0.3.3] - 2026-11-20
 
 Version corrective du serveur : la correspondance des vulnérabilités suit les données de la
