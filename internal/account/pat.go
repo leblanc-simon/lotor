@@ -14,12 +14,18 @@ import (
 
 	"leblanc.io/lotor/internal/audit"
 	"leblanc.io/lotor/internal/db"
+	"leblanc.io/lotor/internal/tenant"
 	"leblanc.io/lotor/internal/token"
 )
 
 // Jetons d'accès personnels (lotor_pat_…, ADR 0025) : une donnée du compte. Un jeton
 // ouvre en lecture seule l'API utilisateur des organisations dont son propriétaire est
 // membre au moment de la requête ; il ne donne jamais plus que le compte.
+//
+// Les jetons du serveur MCP (lotor_mcp_…, ADR 0066) partagent la table, les bornes et le
+// cycle de vie des jetons personnels, mais n'ouvrent que le point MCP d'une seule
+// organisation : les deux natures ne se remplacent jamais (AuthenticateToken,
+// AuthenticateMCPToken).
 
 // Bornes des jetons personnels.
 const (
@@ -39,6 +45,8 @@ const (
 	KeyTokenNameInvalid   = "validation.name_invalid"
 	KeyTokenExpiryInvalid = "validation.token_expiry_invalid"
 	KeyTokenLimit         = "validation.token_limit"
+	// KeyTokenOrgInvalid : organisation d'un jeton MCP absente, inaccessible ou sans MCP.
+	KeyTokenOrgInvalid = "validation.token_org_invalid"
 
 	KeyTokenInvalid  = "error.token.invalid"
 	KeyTokenRevoked  = "error.token.revoked"
@@ -60,7 +68,11 @@ var errTokenInvalid = &TokenError{Key: KeyTokenInvalid}
 
 // PersonalToken est un jeton personnel tel que le profil le présente (jamais son secret).
 type PersonalToken struct {
-	ID         uuid.UUID
+	ID uuid.UUID
+	// Kind vaut token.Personal ou token.MCP ; Org est l'organisation d'un jeton MCP (zéro
+	// sinon).
+	Kind       token.Kind
+	Org        tenant.OrgID
 	PublicID   string
 	Name       string
 	ExpiresAt  time.Time
@@ -70,7 +82,7 @@ type PersonalToken struct {
 }
 
 // Prefix est le début reconnaissable du jeton (« lotor_pat_k7q2xa »).
-func (t PersonalToken) Prefix() string { return token.DisplayPrefix(token.Personal, t.PublicID) }
+func (t PersonalToken) Prefix() string { return token.DisplayPrefix(t.Kind, t.PublicID) }
 
 // Active indique si le jeton est utilisable à l'instant now.
 func (t PersonalToken) Active(now time.Time) bool {
@@ -83,10 +95,13 @@ type TokenPrincipal struct {
 	Email    string
 	TokenID  uuid.UUID
 	PublicID string
+	Kind     token.Kind
+	// Org est la seule organisation qu'ouvre un jeton MCP (zéro pour un jeton personnel).
+	Org tenant.OrgID
 }
 
 // RateKey est la clé de limitation de débit : un compteur par jeton.
-func (p TokenPrincipal) RateKey() string { return string(token.Personal) + ":" + p.PublicID }
+func (p TokenPrincipal) RateKey() string { return string(p.Kind) + ":" + p.PublicID }
 
 // tokenTouchEvery espace les écritures de la date de dernier usage.
 const tokenTouchEvery = time.Minute
@@ -94,27 +109,44 @@ const tokenTouchEvery = time.Minute
 func now() time.Time { return time.Now().UTC().Round(time.Microsecond) }
 
 func tokenEvent(action audit.Action, t PersonalToken) audit.Event {
-	return audit.Event{Action: action, TargetType: "personal_token", TargetID: t.ID.String(), TargetLabel: t.Name,
+	ev := audit.Event{Action: action, TargetType: "personal_token", TargetID: t.ID.String(), TargetLabel: t.Name,
 		Details: map[string]string{"prefix": t.Prefix(), "expires_at": t.ExpiresAt.Format(time.RFC3339)}}
+	if t.Kind == token.MCP {
+		ev.Details["org_id"] = t.Org.String()
+	}
+	return ev
 }
 
 // CreatePersonalToken tire un jeton personnel pour userID, valable days jours (une des
 // PersonalTokenDays). Le secret n'est renvoyé qu'ici.
 func (s *Service) CreatePersonalToken(ctx context.Context, actor audit.Actor, userID int64, name string, days int) (PersonalToken, token.Issued, error) {
-	name = strings.TrimSpace(name)
+	return s.createToken(ctx, actor, userID, PersonalToken{Kind: token.Personal, Name: name}, days)
+}
+
+// CreateMCPToken tire un jeton du serveur MCP pour userID, limité à l'organisation org,
+// avec les règles et la borne des jetons personnels. L'appelant a vérifié que le compte est
+// membre de l'organisation et que MCP y est activé ; la garde le revérifie à chaque requête.
+func (s *Service) CreateMCPToken(ctx context.Context, actor audit.Actor, userID int64, org tenant.OrgID, name string, days int) (PersonalToken, token.Issued, error) {
+	if org.IsZero() {
+		return PersonalToken{}, token.Issued{}, &ValidationError{Field: "org", Key: KeyTokenOrgInvalid}
+	}
+	return s.createToken(ctx, actor, userID, PersonalToken{Kind: token.MCP, Org: org, Name: name}, days)
+}
+
+func (s *Service) createToken(ctx context.Context, actor audit.Actor, userID int64, t PersonalToken, days int) (PersonalToken, token.Issued, error) {
+	name := strings.TrimSpace(t.Name)
 	if name == "" || utf8.RuneCountInString(name) > maxTokenName || !utf8.ValidString(name) || strings.ContainsFunc(name, isControl) {
 		return PersonalToken{}, token.Issued{}, &ValidationError{Field: "name", Key: KeyTokenNameInvalid}
 	}
 	if !slices.Contains(PersonalTokenDays(), days) {
 		return PersonalToken{}, token.Issued{}, &ValidationError{Field: "expires_in", Key: KeyTokenExpiryInvalid}
 	}
-	issued, err := token.New(token.Personal)
+	issued, err := token.New(t.Kind)
 	if err != nil {
 		return PersonalToken{}, token.Issued{}, err
 	}
 	at := now()
-	t := PersonalToken{ID: uuid.Must(uuid.NewV7()), PublicID: issued.PublicID, Name: name, CreatedAt: at,
-		ExpiresAt: at.AddDate(0, 0, days)}
+	t.ID, t.PublicID, t.Name, t.CreatedAt, t.ExpiresAt = uuid.Must(uuid.NewV7()), issued.PublicID, name, at, at.AddDate(0, 0, days)
 	err = s.pool.InTx(ctx, func(tx *db.Tx) error {
 		u, err := getUser(ctx, tx, userID, true)
 		if err != nil {
@@ -128,8 +160,9 @@ func (s *Service) CreatePersonalToken(ctx context.Context, actor audit.Actor, us
 		if active >= MaxPersonalTokens {
 			return &ValidationError{Field: "name", Key: KeyTokenLimit}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO personal_access_tokens (id, user_id, public_id, secret_hash, name, expires_at, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`, t.ID, u.ID, t.PublicID, issued.Hash[:], t.Name, t.ExpiresAt, t.CreatedAt); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO personal_access_tokens (id, user_id, public_id, secret_hash, name, expires_at, created_at, kind, org_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, t.ID, u.ID, t.PublicID, issued.Hash[:], t.Name, t.ExpiresAt, t.CreatedAt,
+			string(t.Kind), sql.Null[tenant.OrgID]{V: t.Org, Valid: t.Kind == token.MCP}); err != nil {
 			return err
 		}
 		return audit.RecordInstance(ctx, tx, actor, tokenEvent(audit.PersonalTokenCreated, t))
@@ -145,14 +178,17 @@ func (s *Service) CreatePersonalToken(ctx context.Context, actor audit.Actor, us
 
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 
-const personalTokenColumns = `id, public_id, name, expires_at, created_at, last_used_at, revoked_at`
+const personalTokenColumns = `id, public_id, name, expires_at, created_at, last_used_at, revoked_at, kind, org_id`
 
 func scanPersonalToken(row interface{ Scan(...any) error }) (PersonalToken, error) {
 	var t PersonalToken
 	var used, revoked sql.NullTime
-	if err := row.Scan(&t.ID, &t.PublicID, &t.Name, &t.ExpiresAt, &t.CreatedAt, &used, &revoked); err != nil {
+	var kind string
+	var org sql.Null[tenant.OrgID]
+	if err := row.Scan(&t.ID, &t.PublicID, &t.Name, &t.ExpiresAt, &t.CreatedAt, &used, &revoked, &kind, &org); err != nil {
 		return PersonalToken{}, err
 	}
+	t.Kind, t.Org = token.Kind(kind), org.V
 	t.ExpiresAt, t.CreatedAt = t.ExpiresAt.UTC(), t.CreatedAt.UTC()
 	if used.Valid {
 		u := used.Time.UTC()
@@ -257,22 +293,34 @@ func (s *Service) RevokePersonalToken(ctx context.Context, actor audit.Actor, us
 // règle tient même si l'un échappait à la révocation). Un refus est une *TokenError ; le
 // jeton n'est jamais journalisé.
 func (s *Service) AuthenticateToken(ctx context.Context, raw string) (TokenPrincipal, error) {
-	publicID, hash, err := token.Parse(token.Personal, raw)
+	return s.authenticate(ctx, token.Personal, raw)
+}
+
+// AuthenticateMCPToken vérifie un jeton du serveur MCP, avec les règles d'AuthenticateToken.
+func (s *Service) AuthenticateMCPToken(ctx context.Context, raw string) (TokenPrincipal, error) {
+	return s.authenticate(ctx, token.MCP, raw)
+}
+
+// authenticate vérifie un jeton de la nature kind. La nature est aussi un critère de la
+// requête : récrire le préfixe d'un jeton ne le change pas de nature.
+func (s *Service) authenticate(ctx context.Context, kind token.Kind, raw string) (TokenPrincipal, error) {
+	publicID, hash, err := token.Parse(kind, raw)
 	if err != nil {
 		return TokenPrincipal{}, errTokenInvalid
 	}
-	var p TokenPrincipal
+	p := TokenPrincipal{Kind: kind}
 	err = s.pool.InTx(ctx, func(tx *db.Tx) error {
 		var stored []byte
 		var expires time.Time
 		var used, revoked sql.NullTime
 		var active, mustChange, totp int
+		var org sql.Null[tenant.OrgID]
 		err := tx.QueryRowContext(ctx, `SELECT t.id, t.user_id, t.secret_hash, t.expires_at, t.last_used_at, t.revoked_at,
-			       u.email, u.is_active, u.must_change_pwd, coalesce(m.enabled, 0)
+			       u.email, u.is_active, u.must_change_pwd, coalesce(m.enabled, 0), t.org_id
 			  FROM personal_access_tokens t JOIN users u ON u.id = t.user_id
 			  LEFT JOIN mfa_totp m ON m.user_id = t.user_id
-			 WHERE t.public_id = $1`, publicID).
-			Scan(&p.TokenID, &p.UserID, &stored, &expires, &used, &revoked, &p.Email, &active, &mustChange, &totp)
+			 WHERE t.public_id = $1 AND t.kind = $2`, publicID, string(kind)).
+			Scan(&p.TokenID, &p.UserID, &stored, &expires, &used, &revoked, &p.Email, &active, &mustChange, &totp, &org)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errTokenInvalid
 		}
@@ -293,7 +341,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (TokenPrinc
 		case mustChange != 0 || totp != 1:
 			return &TokenError{Key: KeyAccountPending}
 		}
-		p.PublicID = publicID
+		p.PublicID, p.Org = publicID, org.V
 		if !used.Valid || at.Sub(used.Time) >= tokenTouchEvery {
 			_, err = tx.ExecContext(ctx, `UPDATE personal_access_tokens SET last_used_at = $2 WHERE id = $1`, p.TokenID, at)
 		}

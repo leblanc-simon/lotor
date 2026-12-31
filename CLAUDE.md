@@ -16,7 +16,7 @@ offre recherche transverse, triage et tableaux de bord. Multi-organisation, en G
    produit.
 2. [`specs/architecture.md`](specs/architecture.md) — **fait autorité** sur l'architecture,
    les noms et les conventions.
-3. [`specs/README.md`](specs/README.md) — les 29 lots techniques, leur ordre, leur statut,
+3. [`specs/README.md`](specs/README.md) — les 30 lots techniques, leur ordre, leur statut,
    la façon de travailler et la définition de « terminé ».
 4. [`specs/lecons.md`](specs/lecons.md) — erreurs déjà commises et pièges connus : à lire
    avant chaque lot, à compléter à la fin.
@@ -215,8 +215,13 @@ images de noyau signées de Debian et d'Ubuntu (`linux-signed*`) rapprochées co
 paquets des snaps comparés à leur version d'Ubuntu (`coreNN`, base déclarée, sinon versions),
 binaires d'un snap liés au paquet de même nom. Règle : aucune CVE retirée sans que la bonne
 distribution se soit prononcée. Base Grype de test `openTestDB`, `TestRealKernel`,
-`TestRealSnap`. **Lot 3 en cours** : T19, T20, T21, T23 faits ;
+`TestRealSnap`. **Lot 3 en cours** : T19, T20, T21, T23, T29 faits ;
 restent T22, T25, puis T24 et T26.
+T29 terminé : serveur MCP (`internal/mcp`, ADR 0066, `docs/mcp.md`), `POST /api/v1/orgs/{org}/mcp`,
+lecture seule, fermé par défaut (`mcp.enabled`, puis `organizations.mcp_enabled`) ; jetons
+`lotor_mcp_` liés à une organisation (même table que les `lotor_pat_`, nature vérifiée en base) ;
+garde commune `api.NewGuard` ; sept outils, dont `list_fixes` (`finding.Fixes`). SDK importé par
+`internal/mcp` seul ; un nouvel outil exige son cas dans `TestMCPToolsIsolation`.
 
 ## Règles de travail
 

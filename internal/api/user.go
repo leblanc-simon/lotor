@@ -12,8 +12,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"leblanc.io/open-go-base/ratelimit"
-
 	"leblanc.io/lotor/internal/account"
 	"leblanc.io/lotor/internal/agent"
 	"leblanc.io/lotor/internal/api/gen/userapi"
@@ -70,31 +68,18 @@ func MountUser(r chi.Router, o UserOptions) error {
 		return errors.New("api: dépendances de l'API utilisateur incomplètes")
 	}
 	h := &userAPI{UserOptions: o}
-	tooMany := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		problem.Write(w, r, o.Catalog, http.StatusTooManyRequests, problem.KeyTooManyRequests, nil)
-	})
-	perToken, err := ratelimit.New(o.RateLimit, o.TrustedProxies, ratelimit.WithLimitHandler(tooMany),
-		ratelimit.WithKeyFunc(func(r *http.Request) string {
-			if p, ok := r.Context().Value(userKey{}).(account.TokenPrincipal); ok {
-				return p.RateKey()
-			}
-			return ""
-		}))
+	guard, err := NewGuard(GuardOptions{Authenticate: o.Accounts.AuthenticateToken, Orgs: o.Orgs, Catalog: o.Catalog,
+		Logger: o.Logger, RateLimit: o.RateLimit, FailureRateLimit: o.FailureRateLimit, TrustedProxies: o.TrustedProxies})
 	if err != nil {
 		return err
 	}
-	failures, err := ratelimit.New(o.FailureRateLimit, o.TrustedProxies, ratelimit.WithLimitHandler(tooMany))
-	if err != nil {
-		return err
-	}
-	h.refuse = failures.Middleware(http.HandlerFunc(h.writeRefusal))
 	// Le serveur généré enregistre les chemins complets du contrat (/orgs/{org}/…) ; r est
 	// déjà le sous-routeur de /orgs/{org}, dont la chaîne (CORS compris) doit précéder le
 	// routage pour les requêtes préliminaires. Les opérations y sont donc montées une à
 	// une, par l'adaptateur généré qui lit et valide leurs paramètres.
 	gen := &userapi.ServerInterfaceWrapper{Handler: h, ErrorHandlerFunc: h.badRequest}
 	r.Group(func(r chi.Router) {
-		r.Use(h.authenticate, perToken.Middleware, h.orgGuard)
+		r.Use(guard...)
 		r.Get("/search", gen.SearchOrganization)
 		r.Get("/search/export", gen.ExportSearch)
 		r.Get("/projects/{project}/vex", gen.ExportProjectVEX)
@@ -109,57 +94,9 @@ func MountUser(r chi.Router, o UserOptions) error {
 
 type userAPI struct {
 	UserOptions
-	refuse http.Handler
 }
 
 var _ userapi.ServerInterface = (*userAPI)(nil)
-
-type userKey struct{}
-
-// authenticate vérifie le jeton personnel ; un refus répond 401 (limité par IP).
-func (h *userAPI) authenticate(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p, err := h.Accounts.AuthenticateToken(r.Context(), bearer(r))
-		if err != nil {
-			var te *account.TokenError
-			if !errors.As(err, &te) {
-				h.internal(w, r, err)
-				return
-			}
-			h.refuse.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), refusalKey{}, te.Key)))
-			return
-		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, p)))
-	})
-}
-
-func (h *userAPI) writeRefusal(w http.ResponseWriter, r *http.Request) {
-	key, _ := r.Context().Value(refusalKey{}).(string)
-	if key == "" {
-		key = account.KeyTokenInvalid
-	}
-	w.Header().Set("WWW-Authenticate", `Bearer realm="lotor"`)
-	problem.Write(w, r, h.Catalog, http.StatusUnauthorized, key, nil)
-}
-
-// orgGuard vérifie, à chaque requête, que le propriétaire du jeton est membre de
-// l'organisation de l'URL (active) : sinon 404, comme l'interface, pour ne rien révéler.
-// Ses rôles d'équipe du moment bornent ce que le jeton voit (ADR 0034).
-func (h *userAPI) orgGuard(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p, _ := r.Context().Value(userKey{}).(account.TokenPrincipal)
-		acc, err := h.Orgs.Access(r.Context(), chi.URLParam(r, "org"), p.UserID)
-		if errors.Is(err, org.ErrNoAccess) {
-			problem.Write(w, r, h.Catalog, http.StatusNotFound, problem.KeyNotFound, nil)
-			return
-		}
-		if err != nil {
-			h.internal(w, r, err)
-			return
-		}
-		next.ServeHTTP(w, r.WithContext(tenant.WithAccess(r.Context(), acc)))
-	})
-}
 
 func (h *userAPI) badRequest(w http.ResponseWriter, r *http.Request, _ error) {
 	problem.Write(w, r, h.Catalog, http.StatusBadRequest, problem.KeyInvalidRequest, nil)
@@ -200,7 +137,7 @@ func (h *userAPI) SearchOrganization(w http.ResponseWriter, r *http.Request, _ u
 // ExportSearch écrit l'export d'une recherche.
 func (h *userAPI) ExportSearch(w http.ResponseWriter, r *http.Request, _ userapi.Org, params userapi.ExportSearchParams) {
 	acc, _ := tenant.AccessFrom(r.Context())
-	p, _ := r.Context().Value(userKey{}).(account.TokenPrincipal)
+	p, _ := PrincipalFrom(r.Context())
 	ServeExport(w, r, ExportOptions{Search: h.Search, Exports: h.Exports, Catalog: h.Catalog, Logger: h.Logger,
 		Org: acc.Org, Visibility: acc.Visibility(), Slug: acc.Slug, Format: string(params.Format), UserID: p.UserID})
 }

@@ -1,6 +1,7 @@
 # Modèle de menace
 
-Version 4 (inscription, T28, 4 novembre 2026 ; version 3 : revue de sécurité du lot 2,
+Version 5 (serveur MCP, T29, 31 décembre 2026 ; version 4 : inscription, T28,
+4 novembre 2026 ; version 3 : revue de sécurité du lot 2,
 T18, 1er novembre 2026 ; version 2 : revue du lot 1, T11 ; version 1 : T00). Tenu à jour à chaque lot qui ajoute une frontière de
 confiance, un actif ou un acteur (§ 19 de l'architecture). Gravité évaluée selon l'OWASP
 Risk Rating au moment où une faiblesse est trouvée ; ce document liste les menaces et les
@@ -16,7 +17,7 @@ dans les Journaux de T11 et de T18 (ADR 0051).
 | Constats et décisions de triage | Liste des failles non corrigées, et de celles qu'on a jugées acceptables. |
 | Comptes, mots de passe, secrets TOTP, sessions | Accès à l'interface et aux données de toutes les organisations d'un compte. |
 | Codes de secours du second facteur | Remplacent un code TOTP à la connexion et pour reconfigurer le second facteur. |
-| Jetons d'agent, d'inscription, personnels | Envoi de faux inventaires, lecture par l'API. |
+| Jetons d'agent, d'inscription, personnels, MCP | Envoi de faux inventaires, lecture par l'API ou par un agent IA. |
 | Secrets des forges (clé de GitHub App, jetons GitLab) | Lecture du code des dépôts ; détenus par l'agent dépôt seul. |
 | Secrets des canaux de notification (clé HMAC, jeton Matrix, URL de webhook entrant) | Envoi de messages au nom de lotor, lecture des salons où le robot Matrix se trouve. |
 | Clés de chiffrement des secrets stockés | Déchiffrement des secrets de canaux, OIDC (lots suivants). |
@@ -67,6 +68,8 @@ dans les Journaux de T11 et de T18 (ADR 0051).
     vérification et d'invitation (T28).
 12. Serveur ↔ serveur SMTP et boîtes des destinataires : courriels porteurs de liens
     secrets (T28).
+13. Agent IA ↔ serveur (MCP) : jeton lié à une organisation ; ce que l'agent lit sort de la
+    maîtrise de lotor, vers le fournisseur de son modèle (T29).
 
 ## Menaces et parades
 
@@ -156,6 +159,19 @@ dans les Journaux de T11 et de T18 (ADR 0051).
 | Saturation par des recherches ou des exports | requête bornée (1 024 octets), composants bornés (1 000 par nom ou empreinte, 5 000 par paquet), pages bornées, exports simultanés et durée bornés (`user_api.max_exports`, `export_timeout`) avec un export à la fois par compte (SEC-07), limitation par jeton | T09, T11 |
 | Saturation mémoire par le réencodage de SBOM téléchargés | réencodages simultanés bornés (`ingest.max_reencodes`), un par compte, 429 au-delà ; client parti avant le calcul ignoré (SEC-06) | T11 |
 | Injection de formules dans un export CSV | cellule commençant par `=`, `+`, `-`, `@` préfixée d'une apostrophe (noms et versions viennent de SBOM non fiables) | T09 |
+
+### Serveur — accès des agents IA (MCP, T29, ADR 0066)
+
+| Menace | Parade | Lot |
+| --- | --- | --- |
+| Données d'organisation envoyées à un fournisseur de modèle externe | fermé par défaut sur l'instance, puis dans chaque organisation (`org.manage`, avertissement à l'écran, audit) ; désactivation effective à la requête suivante ; auteurs du triage jamais rendus. **Risque résiduel accepté** par l'administrateur qui active | T29 |
+| Jeton MCP volé dans la configuration d'un poste | une seule organisation, lecture seule, refusé par toute autre route de l'API ; expiration obligatoire, création sous code TOTP, révocation immédiate ou d'office avec les identifiants ; droits du compte relus à chaque requête | T29 |
+| Jeton d'une nature présenté comme une autre (préfixe récrit) | la nature est un critère de la requête en base, pas seulement du préfixe ; testé dans les deux sens | T29 |
+| Injection d'instructions par une description de CVE, un nom, un chemin, un commentaire | aucun outil d'écriture ; textes rendus comme valeurs de champs JSON, coupés, jamais mêlés aux messages du serveur ; instructions du serveur qui les disent non fiables. **Risque résiduel** : les autres outils de l'agent, hors de lotor | T29 |
+| Lecture d'un projet d'une autre équipe par un outil | tout outil résout le projet avec la visibilité du compte ; même réponse pour un projet invisible et inexistant ; le test d'isolement échoue pour un outil sans cas | T29 |
+| Conclusion erronée d'un agent (« aucune vulnérabilité ») | troncatures, constats masqués et références jamais analysées signalés dans chaque réponse | T29 |
+| Page web qui appelle le point MCP, « DNS rebinding » | jeton exigé dans `Authorization`, `Origin` absente de `cors.allowed_origins` refusée | T29 |
+| Saturation par un agent en boucle | limite par jeton, lots JSON-RPC refusés, corps de 64 Kio, délai par appel, réponse de 64 Kio, pages bornées ; une panique d'outil est reprise | T29 |
 
 ### Serveur — base de données
 

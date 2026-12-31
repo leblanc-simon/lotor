@@ -25,6 +25,10 @@ func (v Violation) String() string {
 	return fmt.Sprintf("%s importe %s : %s", v.Package, v.Import, v.Rule)
 }
 
+// mcpSDK n'est importé que par le serveur MCP et son client de test (ADR 0066) : les outils
+// restent indépendants du protocole.
+const mcpSDK = "github.com/modelcontextprotocol/go-sdk"
+
 // anchoreImporters liste, pour chaque bibliothèque d'Anchore, les seuls paquets autorisés
 // à l'importer directement (sous-paquets compris).
 var anchoreImporters = map[string][]string{
@@ -47,7 +51,7 @@ var domainPackages = []string{
 
 // presentationPackages ne sont importés que par cmd et entre eux. web (à la racine)
 // embarque gabarits et fichiers statiques.
-var presentationPackages = []string{"internal/web", "internal/api", "internal/render", "web"}
+var presentationPackages = []string{"internal/web", "internal/api", "internal/mcp", "internal/render", "web"}
 
 // agentPackages forment les binaires d'agents, qui restent légers.
 var agentPackages = []string{
@@ -58,7 +62,7 @@ var agentPackages = []string{
 var serverPackages = []string{
 	"internal/account", "internal/agent", "internal/api", "internal/audit", "internal/benchdata", "internal/config",
 	"internal/dashboard", "internal/db", "internal/delivery", "internal/download", "internal/finding", "internal/ingest",
-	"internal/inventory", "internal/jobs", "internal/locale", "internal/mailer", "internal/notify", "internal/org",
+	"internal/inventory", "internal/jobs", "internal/locale", "internal/mailer", "internal/mcp", "internal/notify", "internal/org",
 	"internal/pagination", "internal/policy", "internal/project", "internal/render",
 	"internal/search", "internal/secret", "internal/signup", "internal/team", "internal/tenant", "internal/token",
 	"internal/triage", "internal/version", "internal/vuln", "internal/web", "web",
@@ -100,6 +104,9 @@ func checkExternal(pkg, imp string) []Violation {
 			out = append(out, Violation{pkg, imp, "Anchore n'est importé que par ses adaptateurs (§ 4)"})
 		}
 	}
+	if within(imp, mcpSDK) && !within(pkg, "internal/mcp") {
+		out = append(out, Violation{pkg, imp, "le SDK MCP n'est importé que par internal/mcp (§ 4)"})
+	}
 	if withinAny(pkg, domainPackages) && slices.Contains(forbiddenInDomain, imp) {
 		out = append(out, Violation{pkg, imp, "le métier ne dépend ni de net/http ni de html/template (§ 4)"})
 	}
@@ -109,7 +116,7 @@ func checkExternal(pkg, imp string) []Violation {
 func checkInternal(pkg, imp string) []Violation {
 	var out []Violation
 	if withinAny(imp, presentationPackages) && !within(pkg, "cmd") && !withinAny(pkg, presentationPackages) {
-		out = append(out, Violation{pkg, imp, "web, api et render ne sont importés que par cmd (§ 4)"})
+		out = append(out, Violation{pkg, imp, "web, api, mcp et render ne sont importés que par cmd (§ 4)"})
 	}
 	if withinAny(pkg, agentPackages) && withinAny(imp, serverPackages) {
 		out = append(out, Violation{pkg, imp, "un agent n'importe aucun paquet serveur (§ 4)"})

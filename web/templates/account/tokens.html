@@ -20,7 +20,15 @@
       <dl class="kv">
         <dt>{{T "agents.col_expires"}}</dt><dd>{{template "stamp" .Expires}}</dd>
       </dl>
+      {{- if .Org}}
+      <p class="muted">{{T "tokens.mcp_usage" "Org" .Org}}</p>
+      {{- with $.ConnectCommand}}
+      <p id="token-connect">{{T "tokens.mcp_connect"}}</p>
+      <code class="token-once" aria-describedby="token-connect">{{.}}</code>
+      {{- end}}
+      {{- else}}
       <p class="muted">{{T "tokens.usage"}}</p>
+      {{- end}}
     </div>
   </section>
   {{- end}}
@@ -37,6 +45,7 @@
           <tr>
             <th scope="col">{{T "agents.col_token_name"}}</th>
             <th scope="col">{{T "agents.col_token_prefix"}}</th>
+            <th scope="col">{{T "tokens.col_scope"}}</th>
             <th scope="col">{{T "agents.col_created"}}</th>
             <th scope="col">{{T "agents.col_last_used"}}</th>
             <th scope="col">{{T "agents.col_expires"}}</th>
@@ -49,6 +58,7 @@
           <tr>
             <th scope="row">{{.Name}}</th>
             <td class="mono">{{.Prefix}}</td>
+            <td><span class="cell-stack"><span>{{T .KindKey}}</span>{{with .Org}}<span class="muted">{{.}}</span>{{end}}</span></td>
             <td>{{template "stamp" .Created}}</td>
             <td>{{template "stamp" .LastUsed}}</td>
             <td>{{template "stamp" .Expires}}</td>
@@ -84,7 +94,19 @@
           {{- end}}
         </select>
       </div>
+      {{- if .MCP}}
+      <div class="field">
+        <label class="field__label" for="tk-scope">{{T "tokens.col_scope"}}</label>
+        <select class="select" id="tk-scope" name="scope" aria-describedby="tk-scope-hint"{{if eq .Error.Field "org"}} aria-invalid="true"{{end}}>
+          {{- range .Scopes}}
+          <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{if .Org}}{{T "tokens.scope_mcp" "Org" .Org}}{{else}}{{T "tokens.scope_personal"}}{{end}}</option>
+          {{- end}}
+        </select>
+        <p class="field__hint" id="tk-scope-hint">{{T "tokens.scope_hint"}} {{T "tokens.scope_mcp_hint"}}</p>
+      </div>
+      {{- else}}
       <p class="field__hint">{{T "tokens.scope_hint"}}</p>
+      {{- end}}
       <div class="field">
         <label class="field__label" for="tk-code">{{T "tokens.code"}}</label>
         <input class="input input--code" id="tk-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required aria-describedby="tk-code-hint"{{if eq .Error.Field "code"}} aria-invalid="true"{{end}}>

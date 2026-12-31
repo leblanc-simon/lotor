@@ -866,6 +866,9 @@ type Filter struct {
 	Team     uuid.UUID // nul : toutes les équipes visibles
 	// Containers ajoute les conteneurs (projets enfants des hôtes), écartés sinon.
 	Containers bool
+	// RepositoryURL : dépôts dont l'URL de forge désigne ce dépôt, quelle que soit la forme
+	// de l'une et de l'autre (NormalizeRepositoryURL).
+	RepositoryURL string
 }
 
 // kindCondition renvoie la condition SQL sur p.kind d'un filtre : la nature demandée (ou
@@ -895,6 +898,29 @@ type listCursor struct {
 
 func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+// byRepository renvoie les dépôts visibles dont l'URL de forge désigne le dépôt repository
+// (forme normalisée). La comparaison se fait en Go, pour n'écrire la normalisation qu'une
+// fois.
+func byRepository(ctx context.Context, tx *db.OrgTx, repository string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT p.id, p.forge_url FROM projects p WHERE p.forge_url <> '' AND lotor_team_visible(p.team_id)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id uuid.UUID
+		var forgeURL string
+		if err := rows.Scan(&id, &forgeURL); err != nil {
+			return nil, err
+		}
+		if n, ok := NormalizeRepositoryURL(forgeURL); ok && n == repository {
+			ids = append(ids, id.String())
+		}
+	}
+	return ids, rows.Err()
 }
 
 // List renvoie une page des projets visibles, par nom.
@@ -943,8 +969,22 @@ func (s *Service) List(ctx context.Context, org tenant.OrgID, vis tenant.Visibil
 			add(`p.labels ? $?`, k)
 		}
 	}
+	var repository string
+	if f.RepositoryURL != "" {
+		var ok bool
+		if repository, ok = NormalizeRepositoryURL(f.RepositoryURL); !ok {
+			return pagination.Page[Project]{}, invalid("repository_url", KeyForgeURL)
+		}
+	}
 	var page pagination.Page[Project]
 	err := s.pool.InOrg(ctx, org, func(tx *db.OrgTx) error {
+		if repository != "" {
+			ids, err := byRepository(ctx, tx, repository)
+			if err != nil {
+				return err
+			}
+			add(`p.id = ANY($?::uuid[])`, ids)
+		}
 		rows, err := tx.QueryContext(ctx, `SELECT `+columns+from+` WHERE `+strings.Join(where, " AND ")+
 			` ORDER BY lower(p.name), p.id LIMIT $2`, args...)
 		if err != nil {

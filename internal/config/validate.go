@@ -197,6 +197,12 @@ func (c Config) Validate() error {
 	if c.UserAPI.MaxExports < 1 || c.UserAPI.MaxExports > 64 {
 		v.fail("user_api.max_exports", "doit être compris entre 1 et 64 (reçu %d)", c.UserAPI.MaxExports)
 	}
+	v.nonNegative("mcp.rate_limit", int64(c.MCP.RateLimit))
+	v.nonNegative("mcp.failure_rate_limit", int64(c.MCP.FailureRateLimit))
+	v.positive("mcp.timeout", int64(c.MCP.Timeout))
+	if c.HTTP.WriteTimeout > 0 && c.MCP.Timeout >= c.HTTP.WriteTimeout {
+		v.fail("mcp.timeout", "doit être inférieur à http.write_timeout (%s), sinon la réponse est coupée", c.HTTP.WriteTimeout)
+	}
 	c.Bootstrap.validate(&v)
 	v.positive("workers.concurrency", int64(c.Workers.Concurrency))
 	v.positive("workers.poll_interval", int64(c.Workers.PollInterval))

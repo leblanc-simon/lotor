@@ -94,6 +94,8 @@ internal/
   api/                   # handlers REST (interfaces générées depuis api/openapi.yaml)
     gen/                 # code généré, jamais modifié à la main (userapi/ : API utilisateur)
     problem/             # erreurs RFC 9457
+  mcp/                   # serveur MCP des agents IA, lecture seule (T29, ADR 0066)
+    mcptest/             # client du protocole pour les tests
   render/                # moteur de gabarits, FuncMap, empreinte des assets, SVG
   agentclient/           # client de l'API agent (généré), partagé par les deux agents
   hostagent/             # pipeline de l'agent serveur
@@ -124,7 +126,7 @@ Nommage : paquets courts en anglais, jamais de paquet fourre-tout (`util`, `help
 ## 4. Règles de dépendance entre paquets
 
 - `cmd/*` câble, ne contient aucune logique.
-- `web` et `api` dépendent des paquets métier ; jamais l'inverse.
+- `web`, `api` et `mcp` dépendent des paquets métier ; jamais l'inverse.
 - Les paquets métier ne dépendent ni de `net/http` ni de `html/template`.
 - **Imports directs** autorisés des bibliothèques d'Anchore (Grype dépend lui-même de Syft,
   la règle porte donc sur les imports directs, pas sur le graphe transitif) :
@@ -134,6 +136,8 @@ Nommage : paquets courts en anglais, jamais de paquet fourre-tout (`util`, `help
   - `github.com/anchore/grype/...` : `vuln/grype`, `version/grypeversion` ;
   - `github.com/anchore/grant/...` : `license/grant`, s'il devait être adopté ; T20 ne
     l'importe pas (ADR 0061 : les expressions SPDX sont évaluées par `internal/license`).
+- `github.com/modelcontextprotocol/go-sdk` : importé par `mcp` seul, tests compris
+  (ADR 0066).
 - Les types d'Anchore ne traversent jamais la frontière d'un adaptateur.
 - Le métier n'ouvre aucune connexion : un téléchargement passe par une interface injectée
   (`vuln.Fetcher`), implémentée par `download`, paquet serveur hors métier (ADR 0017) ; de
@@ -174,6 +178,7 @@ relevées en T00 (une montée de version ultérieure ne demande pas de nouvelle 
 | Paquets deb et rpm | `nfpm` en directive `tool` (`make packages`, T07) | v2.48.0 | Validé |
 | Fournisseur de modèle | `github.com/anthropics/anthropic-sdk-go/v2`, construit sans aucune valeur lue dans l'environnement ; Ollama par son API HTTP sans SDK | v2.4.0 | Validé en T12 (ADR 0042 ; modèle par défaut `claude-sonnet-5-5`, IA désactivée par défaut) |
 | Règles de politique | `github.com/google/cel-go`, sous son nouveau chemin de module `cel.dev/cel-go` (dépendance transitive nouvelle : `github.com/antlr4-go/antlr/v4` v4.13.1) | v0.32.0 | Validé le 1er novembre 2026 (T15, ADR 0045) |
+| Serveur MCP | `github.com/modelcontextprotocol/go-sdk` (dépendances transitives nouvelles : `segmentio/encoding`, `segmentio/asm`, `yosida95/uritemplate/v3`) | v1.9.1 | Validé le 31 décembre 2026 (T29, ADR 0066) |
 | OIDC | `oidcx` dans open-go-base, ou paquet local | — | Point ouvert, T25 |
 
 Copies corrigées : un module tiers vulnérable sans version corrective est copié sous
@@ -204,6 +209,8 @@ de chiffrement versionnées, obligatoires depuis T03 : les secrets TOTP sont chi
 tentatives de connexion, T03), `AgentAPI` (débit de l'API des agents par jeton et des
 jetons refusés par IP, T04), `UserAPI` (débit de l'API utilisateur par jeton personnel,
 jetons refusés par IP, durée et nombre simultané des exports de la recherche, T09),
+`MCP` (serveur MCP : ouverture, débit par jeton, jetons refusés par IP, délai d'un appel, T29,
+ADR 0066),
 `AI` (`forbid_external` : interdire tout fournisseur de modèle externe aux agents dépôt,
 T12, ADR 0043),
 `Retention` (rétention des instantanés : fenêtre en jours, nombre gardé, dernier
@@ -287,7 +294,7 @@ Données **globales** (publiques ou propres à l'instance, jamais des données d
 | `jobs`, `schedules` | file de traitements et échéances du planificateur |
 | `users`, `sessions`, `mfa_*` | tables d'open-go-base ; `users` est écrit par `account` (§ 10) |
 | `account_settings`, `session_auth` | préférences du compte ; méthode d'authentification de chaque session |
-| `personal_access_tokens` | jetons d'accès personnels d'un compte, hachés (ADR 0025) : donnée du compte, sans donnée d'organisation |
+| `personal_access_tokens` | jetons d'accès personnels et jetons MCP d'un compte, hachés (ADR 0025) : donnée du compte, sans donnée d'organisation ; `org_id` d'un jeton MCP désigne la seule organisation qu'il ouvre (T29) |
 | `instance_audit_events` | journal d'audit de l'instance (événements sans organisation) |
 | `signup_codes`, `signup_verifications` | codes d'inscription (libellé, échéance, usage unique, révocation ; empreinte seule) ; vérifications d'adresse en attente (lien haché, 24 h, code éventuel) (T28, ADR 0056) |
 
@@ -486,19 +493,22 @@ grandes tables par `org_id` donnerait la même séparation physique en gardant l
   l'instance ajoute directement un membre. Le lien secret d'une invitation (T28), envoyé
   dans la langue de l'invitant ou montré une fois, crée dans tous les modes le compte de
   l'adresse invitée (imposée) ou fait accepter le compte connecté de cette adresse.
-- Jetons : préfixés par leur nature (`lotor_agt_`, `lotor_enr_`, `lotor_pat_` ; T28 :
+- Jetons : préfixés par leur nature (`lotor_agt_`, `lotor_enr_`, `lotor_pat_`, `lotor_mcp_` ; T28 :
   `lotor_sgn_` code d'inscription, `lotor_vrf_` vérification d'adresse, `lotor_inv_` lien
   d'invitation), puis un
   identifiant public (128 bits) et un secret de 256 bits, en base32 minuscule séparés par
   `_`. Seul le SHA-256 du secret est stocké ; comparaison en temps constant ; révocation
   immédiate ; date de dernier usage (écrite une fois par minute au plus). L'organisation
   d'un jeton d'agent est résolue par `crossorg`, le reste vérifié dans `InOrg` (ADR 0014).
-  Un jeton personnel appartient au compte (table globale) : lecture seule, valable dans
+  Un jeton personnel appartient au compte (table globale) : lecture, et import d'archives
+  hors ligne pour qui a `agent.manage` (T23) ; valable dans
   les organisations dont son propriétaire est membre au moment de chaque requête
   (`crossorg.Access`), avec ses rôles d'équipe du moment (ADR 0034), 7 jours à 1 an,
   20 actifs au plus (ADR 0025) ; création soumise à
   un code TOTP (`mfax.Service.Confirm`), révocation d'office à la réinitialisation ou au
-  changement des identifiants, refus pour un compte en attente (ADR 0029).
+  changement des identifiants, refus pour un compte en attente (ADR 0029). Un jeton MCP suit
+  les mêmes règles et la même borne, mais n'ouvre que le point MCP d'une organisation qui l'a
+  activé (`organizations.mcp_enabled`) ; aucune nature ne remplace l'autre (T29, ADR 0066).
 - Agents : un projet est confié à au plus un agent de même nature (clé étrangère
   composite) ; un agent serveur couvre un seul hôte, dont le projet est créé ou rattaché à
   l'inscription (par le nom d'hôte déclaré, seulement dans l'équipe du jeton : SEC2-02) ;
@@ -788,6 +798,10 @@ qu'aucune mesure ne la justifie (ADR 0015).
   `X-Api-Key` = jeton d'agent dépôt, nom de projet = dépôt confié à l'agent, version =
   référence de nature `version`, création automatique autorisée par agent d'équipe. L'API utilisateur exporte le VEX d'un projet
   (`GET /api/v1/orgs/{org}/projects/{project}/vex`, T14).
+- Point MCP en lecture seule `POST /api/v1/orgs/{org}/mcp` (T29, ADR 0066), hors du contrat
+  OpenAPI (protocole tiers), servi par `internal/mcp` avec des jetons `lotor_mcp_` liés à une
+  organisation ; désactivé par défaut. Il partage la garde de l'API utilisateur
+  (`api.NewGuard`) : jeton, limite par jeton, accès à l'organisation.
 - Erreurs au format RFC 9457 (`application/problem+json`) : `type` porte une clé stable
   (`error.ingest.too_large`), `title` et `detail` les messages traduits de
   `<clé>.title` et `<clé>.text` selon la langue de la requête, `instance` le chemin et
@@ -933,7 +947,8 @@ qu'aucune mesure ne la justifie (ADR 0015).
 - Entrées bornées partout : taille de requête, taille décompressée, profondeur JSON, nombre
   de composants.
 - Contenu des dépôts et des SBOM traité comme non fiable, y compris par l'agent IA
-  (injection d'instructions).
+  (injection d'instructions). Le serveur MCP le rend à l'agent comme des valeurs JSON coupées,
+  et n'offre aucun outil d'écriture (T29, ADR 0066).
 - L'accès à la socket d'un moteur de conteneurs équivaut à root : désactivé par défaut,
   documenté comme tel.
 - Journal d'audit : connexions et échecs, comptes et rôles, invitations, jetons, organisations, équipes et leurs membres, rattachement des projets,
@@ -947,7 +962,9 @@ qu'aucune mesure ne la justifie (ADR 0015).
 
 ## 20. Observabilité et exploitation
 
-- Journaux `slog` (via `logx`), JSON en production, champs `request_id`, `org`, `job`.
+- Journaux `slog` (via `logx`), JSON en production, champs `request_id`, `org`, `job`. Un appel
+  d'outil MCP y laisse l'outil, l'issue, la durée, le nombre de résultats et l'identifiant
+  public du jeton, jamais ses arguments ; métriques `lotor_mcp_*` (T29).
 - Écoute de gestion séparée : `/metrics` (Prometheus), `/healthz`, `/readyz`. `/readyz`
   vérifie la base et les migrations sur toutes les instances, et la base Grype chargée
   seulement si `workers.enabled` : une instance purement web reste disponible, y compris
