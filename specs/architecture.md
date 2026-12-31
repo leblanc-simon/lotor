@@ -117,7 +117,6 @@ scripts/release.sh       # fichiers d'une version (make release, workflow releas
 docs/                    # cahier des charges, adr/, operations.md, benchmarks.md, security/
 specs/                   # ce document, index des lots, fiches de lots
 testdata/                # SBOM d'exemple, systèmes de fichiers et dépôts de test
-third_party/             # copies corrigées de modules tiers, par replace (une par ADR : 0063)
 ```
 
 Nommage : paquets courts en anglais, jamais de paquet fourre-tout (`util`, `helper`,
@@ -156,7 +155,7 @@ restent vérifiés en relecture.
 
 ## 5. Socle et dépendances
 
-Versions minimales : Go 1.26, PostgreSQL 16. Validations du 31 octobre 2026 ; versions
+Versions minimales : Go 1.27, PostgreSQL 16. Validations du 31 octobre 2026 ; versions
 relevées en T00 (une montée de version ultérieure ne demande pas de nouvelle validation).
 
 | Besoin | Choix | Version (T00) | Statut |
@@ -183,7 +182,8 @@ relevées en T00 (une montée de version ultérieure ne demande pas de nouvelle 
 
 Copies corrigées : un module tiers vulnérable sans version corrective est copié sous
 `third_party/`, corrigé et branché par `replace`, avec un ADR qui fixe ses écarts et sa
-condition de retrait (`github.com/blakesmith/ar`, ADR 0063).
+condition de retrait. Aucune en cours : celle de `github.com/blakesmith/ar` (ADR 0063) a été
+retirée le 31 décembre 2026.
 
 Sans dépendance : client Git (binaire `git` du système), clients des forges (HTTP + JWT
 RS256 en stdlib), client de l'API Docker et Podman (HTTP sur socket Unix, quatre appels ;

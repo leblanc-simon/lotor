@@ -1,6 +1,6 @@
 module leblanc.io/lotor
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	github.com/goreleaser/nfpm/v2/cmd/nfpm
@@ -418,5 +418,3 @@ require (
 	rsc.io/qr v0.2.0 // indirect
 	software.sslmate.com/src/go-pkcs12 v0.8.0 // indirect
 )
-
-replace github.com/blakesmith/ar => ./third_party/blakesmith-ar

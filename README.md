@@ -92,7 +92,7 @@ licenses, point-in-time search, sign-up); changes: [`CHANGELOG.md`](CHANGELOG.md
 
 ## Development
 
-Requirements: Go 1.26, `make`, PostgreSQL 16 for the integration tests
+Requirements: Go 1.27, `make`, PostgreSQL 16 for the integration tests
 (`docker compose -f deploy/compose.yaml up -d`).
 
 ```bash
