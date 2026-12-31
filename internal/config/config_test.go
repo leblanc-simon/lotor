@@ -44,6 +44,7 @@ func valid() Config {
 	c.Login.RateLimit, c.Login.SessionMaxAge = 10, 168*time.Hour
 	c.AgentAPI = AgentAPI{RateLimit: 120, FailureRateLimit: 30}
 	c.UserAPI = UserAPI{RateLimit: 60, FailureRateLimit: 30, ExportTimeout: 5 * time.Minute, MaxExports: 4}
+	c.MCP = MCP{RateLimit: 120, FailureRateLimit: 30, Timeout: 30 * time.Second}
 	c.Workers = Workers{Enabled: true, Concurrency: 4, PollInterval: time.Second, Lease: 30 * time.Second,
 		RetryBase: 10 * time.Second, RetryMax: 30 * time.Minute, Retention: time.Hour,
 		ScheduleInterval: 10 * time.Second, ShutdownTimeout: 30 * time.Second, OrgLimit: 2}
@@ -87,6 +88,10 @@ func TestLoadFromEnvironmentWithDefaults(t *testing.T) {
 		MaxPerRefPerDay: 200, MaxOrgStorageMiB: 10240, MaxReencodes: 2}) ||
 		MiB(cfg.Ingest.MaxUploadMiB) != 32<<20 {
 		t.Errorf("défauts de l'ingestion : %+v", cfg.Ingest)
+	}
+	// Fermé par défaut : ouvrir le serveur MCP est un choix de l'exploitant.
+	if cfg.MCP != (MCP{RateLimit: 120, FailureRateLimit: 30, Timeout: 30 * time.Second}) {
+		t.Errorf("défauts du serveur MCP : %+v", cfg.MCP)
 	}
 	if cfg.VulnDB != defaultVulnDB {
 		t.Errorf("défauts de la base de vulnérabilités : %+v", cfg.VulnDB)
@@ -204,6 +209,8 @@ func TestValidate(t *testing.T) {
 	for name, mutate := range map[string]func(*Config){
 		"web.public_url":     func(c *Config) { c.Web.PublicURL = "ftp://x" },
 		"notify.timeout":     func(c *Config) { c.Notify.Timeout = time.Hour },
+		"mcp.timeout":        func(c *Config) { c.HTTP.WriteTimeout = c.MCP.Timeout },
+		"mcp.rate_limit":     func(c *Config) { c.MCP.RateLimit = -1 },
 		"notify.digest_hour": func(c *Config) { c.Notify.DigestHour = 24 },
 		"smtp.tls":           func(c *Config) { c.SMTP.Host, c.SMTP.From, c.SMTP.TLS = "smtp", "a@example.org", "ssl" },
 		"smtp.from":          func(c *Config) { c.SMTP.Host, c.SMTP.From = "smtp", "Lotor <a@example.org>" },

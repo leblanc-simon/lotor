@@ -110,6 +110,9 @@ type IdentityOptions struct {
 	// ForbidExternalAI : l'instance interdit tout fournisseur de modèle externe
 	// (ai.forbid_external) ; le réglage « external » d'un projet n'est pas proposé.
 	ForbidExternalAI bool
+	// MCP : l'instance sert le serveur MCP (mcp.enabled) ; sans lui, ni jeton MCP ni réglage
+	// d'organisation ne sont proposés.
+	MCP bool
 
 	// routeStub, s'il est posé (tests seulement, depuis le paquet), remplace le
 	// gestionnaire de chaque route de l'organisation derrière sa garde de droit : le test

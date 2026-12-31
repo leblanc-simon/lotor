@@ -133,6 +133,17 @@ user_api:
   export_timeout: 5m
   max_exports: 4
 
+# Serveur MCP (T29, docs/mcp.md) : accès en lecture seule des agents IA aux vulnérabilités
+# d'une organisation, par /api/v1/orgs/{org}/mcp et des jetons lotor_mcp_. Fermé par défaut ;
+# ouvert ici, chaque organisation doit encore l'activer dans ses paramètres. rate_limit :
+# requêtes par minute et par jeton ; failure_rate_limit : jetons refusés par minute et par IP
+# (0 : sans limite) ; timeout : durée d'un appel, inférieure à http.write_timeout.
+mcp:
+  enabled: false
+  rate_limit: 120
+  failure_rate_limit: 30
+  timeout: 30s
+
 # Enrichissement IA des agents dépôt (T12). Chaque dépôt est réglé dans ses paramètres :
 # IA désactivée (défaut), modèle local uniquement, ou fournisseur externe (autorisé par un
 # administrateur d'organisation, audité). forbid_external: true interdit tout fournisseur

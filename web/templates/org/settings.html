@@ -28,5 +28,24 @@
       </form>
     </div>
   </section>
+  {{- if .MCP}}
+  <section class="panel" aria-labelledby="org-settings-mcp">
+    <div class="panel__head"><h2 class="panel__title" id="org-settings-mcp">{{T "org_settings.mcp_title"}}</h2></div>
+    <div class="panel__body stack stack--sm">
+      <p>{{T "org_settings.mcp_lead"}}</p>
+      <div class="callout callout--warning">
+        <div class="callout__body">
+          <p class="callout__title">{{T "org_settings.mcp_warning_title"}}</p>
+          <p class="callout__text">{{T "org_settings.mcp_warning_text"}}</p>
+        </div>
+      </div>
+      <form class="form" method="post" action="{{.Base}}/settings/mcp">
+        {{csrfField .Page.CSRFToken}}
+        <label class="check"><input type="checkbox" name="mcp_enabled" value="1"{{if .MCPEnabled}} checked{{end}}> <span>{{T "org_settings.mcp_enabled"}}</span></label>
+        <p><button type="submit" class="btn btn--primary">{{T "org_settings.mcp_submit"}}</button></p>
+      </form>
+    </div>
+  </section>
+  {{- end}}
 </div>
 {{- end}}

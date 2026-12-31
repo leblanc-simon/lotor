@@ -244,8 +244,11 @@ type orgSettingsView struct {
 	Base      string
 	Name      string
 	Languages []option
-	FlashKey  string
-	Error     formError
+	// MCP : l'instance sert le serveur MCP ; MCPEnabled : l'organisation l'a activé.
+	MCP        bool
+	MCPEnabled bool
+	FlashKey   string
+	Error      formError
 }
 
 func languageOptions(selected string) []option {
@@ -258,10 +261,37 @@ func languageOptions(selected string) []option {
 
 func (id *identity) orgSettingsPage(w http.ResponseWriter, r *http.Request, status int, name, lang string, fe formError) {
 	acc := access(r)
+	mcp := false
+	if id.MCP {
+		o, err := id.Orgs.Get(r.Context(), acc.Org)
+		if err != nil {
+			id.serverError(w, r, err)
+			return
+		}
+		mcp = o.MCPEnabled
+	}
 	id.rd.Render(w, r, status, "org/settings", &orgSettingsView{
 		Page: render.Page{TitleKey: "org_settings.title", Nav: orgNav(acc, "settings")},
-		Base: orgBase(acc), Name: name, Languages: languageOptions(lang), FlashKey: flashKey(r), Error: fe,
+		Base: orgBase(acc), Name: name, Languages: languageOptions(lang), MCP: id.MCP, MCPEnabled: mcp, FlashKey: flashKey(r), Error: fe,
 	})
+}
+
+// saveOrgMCP ouvre ou ferme l'organisation aux agents IA (T29). Sans serveur MCP sur
+// l'instance, le réglage n'existe pas (404).
+func (id *identity) saveOrgMCP(w http.ResponseWriter, r *http.Request) {
+	if !id.MCP {
+		id.rd.Error(w, r, http.StatusNotFound)
+		return
+	}
+	if !id.parseForm(w, r) {
+		return
+	}
+	acc := access(r)
+	if err := id.Orgs.SetMCPEnabled(r.Context(), id.actor(r), acc.Org, r.PostForm.Get("mcp_enabled") == "1"); err != nil {
+		id.serverError(w, r, err)
+		return
+	}
+	redirectDone(w, r, orgBase(acc)+"/settings", "org_mcp_saved")
 }
 
 func (id *identity) orgSettings(w http.ResponseWriter, r *http.Request) {

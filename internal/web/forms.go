@@ -37,6 +37,7 @@ var flashes = map[string]string{
 	"member_updated":       "flash.member_updated",
 	"member_removed":       "flash.member_removed",
 	"org_saved":            "flash.org_saved",
+	"org_mcp_saved":        "flash.org_mcp_saved",
 	"license_policy_saved": "flash.license_policy_saved",
 	"org_created":          "flash.org_created",
 	"org_archived":         "flash.org_archived",

@@ -13,6 +13,7 @@ import (
 	"leblanc.io/lotor/internal/ingest"
 	"leblanc.io/lotor/internal/inventory"
 	"leblanc.io/lotor/internal/license"
+	"leblanc.io/lotor/internal/mcp"
 	"leblanc.io/lotor/internal/notify"
 	"leblanc.io/lotor/internal/org"
 	"leblanc.io/lotor/internal/policy"
@@ -67,6 +68,11 @@ func TestDynamicKeysExist(t *testing.T) {
 	for _, k := range agent.DTErrorKeys() {
 		want = append(want, k+".title", k+".text")
 	}
+	// Serveur MCP (T29).
+	for _, k := range mcp.Keys() {
+		want = append(want, k+".title", k+".text")
+	}
+	want = append(want, account.KeyTokenOrgInvalid, "tokens.type_pat", "tokens.type_mcp")
 	// Licences (T20).
 	want = append(want, license.ValidationKeys()...)
 	for _, st := range license.Statuses() {

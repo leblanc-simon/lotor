@@ -101,6 +101,7 @@ flash:
   member_updated: Le rôle du membre est modifié.
   member_removed: Le membre est retiré de l'organisation.
   org_saved: Les paramètres de l'organisation sont enregistrés.
+  org_mcp_saved: "L'accès des agents IA est enregistré ; il vaut dès maintenant."
   license_policy_saved: "La politique de licences est enregistrée ; les projets sont en cours de réévaluation."
   org_created: L'organisation est créée.
   org_archived: L'organisation est archivée ; ses membres n'y ont plus accès.
@@ -235,6 +236,7 @@ validation:
   project_archived: Ce projet est archivé ; réactivez-le pour le modifier.
   agent_name_taken: Un agent actif de l'organisation porte déjà ce nom.
   token_expiry_invalid: Choisissez une durée de validité proposée.
+  token_org_invalid: "Choisissez une organisation dont vous êtes membre et où l'accès des agents IA est activé."
   token_max_uses_invalid: Le nombre d'usages est compris entre 1 et 10 000.
   agent_disabled: Cet agent est désactivé.
   agent_version_invalid: La version de l'agent compte au plus 64 caractères, sans espace.
@@ -486,6 +488,12 @@ org_settings:
   heading: Paramètres de l'organisation
   lead: Le nom et la langue par défaut de l'organisation.
   form_title: Organisation
+  mcp_title: Accès des agents IA (MCP)
+  mcp_lead: "Un membre peut créer un jeton qui donne à un agent IA la lecture des vulnérabilités, composants et décisions de triage de cette organisation, dans la limite de ses propres droits. L'agent ne peut rien modifier."
+  mcp_warning_title: Les données lues peuvent quitter votre infrastructure
+  mcp_warning_text: "Un agent IA transmet ce qu'il lit au fournisseur de son modèle, commentaires de triage compris. N'activez cet accès que si votre organisation l'accepte."
+  mcp_enabled: Autoriser l'accès en lecture des agents IA
+  mcp_submit: Enregistrer l'accès des agents IA
 
 audit:
   title: Journal d'audit
@@ -540,6 +548,8 @@ audit:
     org_renamed: "Organisation renommée de « {{.D_from}} » en « {{.D_to}} »"
     org_language_changed: "Langue par défaut de l'organisation : {{.D_from}} → {{.D_to}}"
     org_archived: "Organisation {{.Target}} archivée"
+    org_mcp_enabled: "Accès des agents IA (MCP) activé pour l'organisation {{.Target}}"
+    org_mcp_disabled: "Accès des agents IA (MCP) désactivé pour l'organisation {{.Target}}"
     org_unarchived: "Organisation {{.Target}} réactivée"
     member_added: "{{.Target}} ajouté avec le rôle {{.D_role}}"
     member_role_changed: "Rôle de {{.Target}} : {{.D_from}} → {{.D_to}}"
@@ -666,7 +676,48 @@ admin_org:
   archive: Archiver
   unarchive: Réactiver
 
+mcp:
+  tool:
+    get_overview: Synthèse de sécurité
+    list_projects: Projets
+    list_findings: Constats d'un projet
+    get_finding: Détail d'un constat
+    get_vulnerability: Fiche d'une vulnérabilité
+    search_components: Recherche de composants
+    list_fixes: Mises à jour correctives
+
 error:
+  mcp:
+    disabled:
+      title: Accès des agents IA désactivé
+      text: "Cette organisation n'autorise pas l'accès des agents IA. Un administrateur peut l'activer dans les paramètres de l'organisation."
+    origin:
+      title: Origine refusée
+      text: "La page web qui appelle le serveur MCP vient d'une origine non autorisée (cors.allowed_origins)."
+    batch:
+      title: Lot refusé
+      text: "Le serveur MCP n'accepte qu'un message JSON-RPC par requête."
+    project_not_found:
+      title: Projet introuvable
+      text: "Aucun projet visible ne porte cet identifiant. Cherchez-le avec list_projects."
+    finding_not_found:
+      title: Constat introuvable
+      text: "Ce projet n'a aucun constat de cet identifiant. Cherchez-le avec list_findings."
+    vulnerability_not_found:
+      title: Vulnérabilité inconnue
+      text: "Le catalogue ne connaît pas cette vulnérabilité : elle ne touche aucun composant analysé, ou son identifiant est inexact."
+    ref_invalid:
+      title: Référence inconnue ou ambiguë
+      text: "Aucune référence active de ce projet ne porte ce nom, ou plusieurs le portent. Donnez l'identifiant (id) lu dans refs."
+    argument_invalid:
+      title: Argument refusé
+      text: "Valeur refusée pour {{.Argument}}. Valeurs acceptées : {{.Allowed}}."
+    timeout:
+      title: Délai dépassé
+      text: "La lecture a dépassé le délai permis. Restreignez la demande ou réessayez plus tard."
+    too_large:
+      title: Réponse trop volumineuse
+      text: "La réponse dépasse la taille permise, même réduite à un élément. Restreignez la demande."
   archive:
     invalid:
       title: Archive illisible
@@ -820,7 +871,7 @@ error:
       text: Le compte propriétaire de ce jeton doit changer son mot de passe temporaire ou enrôler un second facteur ; ses jetons sont refusés jusque-là.
     invalid:
       title: Jeton refusé
-      text: "Le jeton présenté est absent, mal formé ou inconnu. Vérifiez qu'il est complet (lotor_agt_…, lotor_enr_… ou lotor_pat_…) et qu'il convient à cette opération."
+      text: "Le jeton présenté est absent, mal formé ou inconnu. Vérifiez qu'il est complet (lotor_agt_…, lotor_enr_…, lotor_pat_… ou lotor_mcp_…) et qu'il convient à cette opération."
     revoked:
       title: Jeton révoqué
       text: Ce jeton a été révoqué. Demandez-en un nouveau à un administrateur de l'organisation.
@@ -1754,6 +1805,14 @@ tokens:
   name_hint: Un nom qui dit à quoi il sert (script, intégration continue…).
   scope_hint: "Lecture seule : recherche et export, dans les organisations dont vous êtes membre au moment de chaque requête."
   create: Créer le jeton
+  col_scope: Portée
+  type_pat: API personnelle
+  type_mcp: Agent IA (MCP)
+  scope_personal: "API personnelle : toutes vos organisations"
+  scope_mcp: "Agent IA (MCP) : {{.Org}}"
+  scope_mcp_hint: "Un jeton d'agent IA n'ouvre que le serveur MCP d'une organisation qui l'a activé."
+  mcp_usage: "À donner à un agent IA : il lira les vulnérabilités de {{.Org}} avec vos droits, sans rien pouvoir modifier."
+  mcp_connect: "Pour connecter Claude Code, lancez cette commande :"
   expiry_7: 7 jours
   expiry_30: 30 jours
   expiry_90: 90 jours

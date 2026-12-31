@@ -28,6 +28,7 @@ type Config struct {
 	Login      Login           `yaml:"login"      env-prefix:"LOTOR_"`
 	AgentAPI   AgentAPI        `yaml:"agent_api"  env-prefix:"LOTOR_"`
 	UserAPI    UserAPI         `yaml:"user_api"   env-prefix:"LOTOR_"`
+	MCP        MCP             `yaml:"mcp"        env-prefix:"LOTOR_"`
 	AI         AI              `yaml:"ai"         env-prefix:"LOTOR_"`
 	Bootstrap  Bootstrap       `yaml:"bootstrap"  env-prefix:"LOTOR_"`
 	Workers    Workers         `yaml:"workers"    env-prefix:"LOTOR_"`
@@ -169,6 +170,16 @@ type UserAPI struct {
 	FailureRateLimit int           `yaml:"failure_rate_limit" env:"USER_API_FAILURE_RATE_LIMIT" env-default:"30" env-description:"Refused personal tokens per minute and per IP (0: unlimited)"`
 	ExportTimeout    time.Duration `yaml:"export_timeout"     env:"USER_API_EXPORT_TIMEOUT"     env-default:"5m" env-description:"Maximum duration of one search export (CSV or JSON)"`
 	MaxExports       int           `yaml:"max_exports"        env:"USER_API_MAX_EXPORTS"        env-default:"4"  env-description:"Search exports running at once on this instance, beyond which 429 is returned"`
+}
+
+// MCP règle le serveur MCP (T29, ADR 0066), qui donne à des agents IA un accès en lecture aux
+// vulnérabilités d'une organisation. Fermé par défaut ; ouvert ici, chaque organisation
+// décide encore pour elle-même.
+type MCP struct {
+	Enabled          bool          `yaml:"enabled"            env:"MCP_ENABLED"            env-default:"false" env-description:"Serve the read-only MCP endpoint (/api/v1/orgs/{org}/mcp) for AI agents; each organization must also enable it in its settings"`
+	RateLimit        int           `yaml:"rate_limit"         env:"MCP_RATE_LIMIT"         env-default:"120"   env-description:"MCP requests per minute and per token (0: unlimited)"`
+	FailureRateLimit int           `yaml:"failure_rate_limit" env:"MCP_FAILURE_RATE_LIMIT" env-default:"30"    env-description:"Refused MCP tokens per minute and per IP (0: unlimited)"`
+	Timeout          time.Duration `yaml:"timeout"            env:"MCP_TIMEOUT"            env-default:"30s"   env-description:"Maximum duration of one MCP tool call; must be shorter than http.write_timeout"`
 }
 
 // AI est la politique de l'instance sur l'enrichissement IA des agents dépôt (T12,
