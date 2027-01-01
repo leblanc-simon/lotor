@@ -653,7 +653,10 @@ le binaire de l'archive `lotor-host-agent_<version>_linux_<arch>.tar.gz` en
   Python, Ruby, Node.js installés, archives Java, binaires Go et Rust), sans catalogage de
   fichiers. L'agent parcourt l'arborescence une fois, sans ouvrir les fichiers, et Syft
   n'en lit que ceux qui l'intéressent (bases de paquets, manifestes, archives, binaires) :
-  la mémoire et la durée suivent le nombre de fichiers, pas leur volume (ADR 0055).
+  la mémoire et la durée suivent le nombre de fichiers, pas leur volume (ADR 0055). Un
+  binaire n'est inventorié que s'il est exécutable ou porte un nom de bibliothèque
+  (`*.so`, `*.so.*`, `*.dylib`) ou de binaire Windows (`*.exe`, `*.dll`) : un binaire en
+  `0444` du cache de modules Go (`~/go/pkg/mod`) n'est pas un logiciel installé.
   **Exclus** : `/proc`, `/sys`, `/dev`, `/run`, `/var/run`, les stockages de
   Docker, Podman (y compris sans root, `~/.local/share/containers`), containerd, kubelet,
   LXC/LXD, Rancher, les répertoires de données (`/tmp`, `/var/tmp`, `/var/log`,

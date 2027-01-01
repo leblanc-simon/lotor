@@ -65,7 +65,19 @@ exécutables), des chemins précis et, pour Nix seulement, le parcours de toutes
 - **Parité vérifiée** par `TestIndexSourceMatchesSyftDirectory` : même inventaire et même
   empreinte que la source « répertoire » de Syft sur `testdata/rootfs`, et, hors CI avec
   `LOTOR_PARITY_ROOT=/`, sur la racine d'un hôte réel (Ubuntu 24.04 de développement :
-  4 615 composants identiques avant les nouvelles exclusions, 4 261 avec).
+  4 615 composants identiques avant les nouvelles exclusions, 4 261 avec). La référence est
+  d'abord privée des emplacements que l'index ne lit pas par décision : binaires (type MIME
+  d'exécutable) sans bit d'exécution ni nom de bibliothèque ou de binaire Windows ; le
+  test nomme ces écarts voulus et recalcule l'empreinte de la référence sans eux. Un tel
+  binaire que l'index lit quand même reste comparé : Syft trouve les noyaux par leur nom
+  (`vmlinuz-*`, en `0644`).
+- **Écart voulu constaté sur un poste de développement** (2026-11-14) : six composants Go
+  de la source « répertoire » manquaient à l'index, tous issus de binaires non
+  exécutables — un exemple compilé dans le cache de modules Go (`~/go/pkg/mod`, fichiers
+  en `0444`), un programme de test `*.test` laissé dans un module du même cache, un
+  binaire dans la corbeille (`~/.local/share/Trash`). Aucun n'est un logiciel installé :
+  l'écart est conservé. Lire le type MIME de tous les fichiers ordinaires pour les
+  retrouver annulerait le gain de cet ADR (une ouverture par fichier de l'hôte).
 - Le résolveur dépend du contrat de `file.Resolver`, pas de l'implémentation interne de
   Syft : une montée de version de Syft qui ajouterait un catalogueur interrogeant
   d'autres types MIME que ceux des exécutables le contournerait. Le test de parité sur une

@@ -8,6 +8,15 @@ appliquées automatiquement, sans retour arrière.
 
 ## [Non publié]
 
+### Corrigé
+
+- Agent serveur : le test de parité de l'index (`TestIndexSourceMatchesSyftDirectory`,
+  `LOTOR_PARITY_ROOT=/`) échouait sur un poste de développement. Les composants manquants
+  venaient de binaires Go sans bit d'exécution (cache de modules Go, corbeille), que
+  l'index ne lit pas par décision (ADR 0055) : le test les écarte désormais de la
+  référence en les nommant, et l'ADR et `docs/operations.md` documentent la règle.
+  L'inventaire des hôtes ne change pas.
+
 ## [0.3.4] - 2027-01-01
 
 Serveur MCP en lecture seule pour les agents IA, et version corrective de sécurité : Go 1.27.5
