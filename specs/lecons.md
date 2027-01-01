@@ -1207,3 +1207,19 @@ les pièges découverts, pour ne pas les reproduire. Une entrée = le constat, p
   noyau l'a arrêté deux fois, et l'application qui l'avait lancé avec. En local : ne rien lancer
   de lourd en parallèle, répartir les tests en plusieurs processus et poser un plafond
   (`systemd-run --user --scope -p MemoryMax=…`). Cause du cumul non recherchée.
+
+## Index compact de l'agent serveur (hors lot, ADR 0055)
+
+- **Écart de parité attribué à la mauvaise cause** : sur `/`, six composants « absents de
+  l'index » semblaient venir de `open-go-rdap/go.mod` ; ce fichier ne les citait pas. Ils
+  venaient de binaires Go en `0444` (cache de modules Go, corbeille), que l'index ne lit
+  pas par décision de l'ADR, quand la source « répertoire » de Syft lit l'en-tête de tout
+  fichier. Règle : devant un composant manquant, retrouver d'abord le fichier qui le porte
+  (`grep -rla` sur un nom de module, `go version -m`) et ses droits avant de soupçonner
+  liens symboliques ou exclusions ; et relire les décisions de l'ADR avant de « corriger »
+  une différence.
+- **Test de parité et écart voulu** : une différence décidée doit être reconnue par le
+  test, nommée dans sa sortie et retirée de la référence emplacement par emplacement (un
+  composant trouvé aussi dans un binaire exécutable reste comparé), empreinte recalculée
+  sur la référence filtrée ; sinon le test de recette d'une montée de Syft échoue sur
+  n'importe quel poste de développement et finit ignoré.
