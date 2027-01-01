@@ -84,6 +84,9 @@ exécutables), des chemins précis et, pour Nix seulement, le parcours de toutes
   binaire (Python, FFmpeg, krb5, Qt…) avaient ainsi un autre chemin d'accès. `FilesByGlob`
   suit désormais l'ordre de Syft : motif par motif, chemins réels d'abord, puis par chemin
   (`TestResolverGlobsMatchSyft` compare les deux résolveurs).
+- **Barre initiale** : avec la racine `/`, la source de Syft écrit les emplacements sans leur
+  barre initiale (`usr/bin/x`) ; l'index garde le chemin absolu. Le test ramène la référence
+  à cette forme avant de comparer les empreintes, qui comptent les emplacements (ADR 0057).
 - **Comparer une vraie racine, pas un sous-répertoire de `~/go`** : avec
   `LOTOR_PARITY_ROOT=~/go`, la source de Syft trouve la licence d'un module par le motif
   `**/go/pkg/mod/…`, comparé au chemin complet de la machine ; l'index ne voit que le chemin

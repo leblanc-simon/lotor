@@ -41,6 +41,23 @@ func componentKeys(cs []sbom.Component) []string {
 	return out
 }
 
+// rooted rend absolus les emplacements de la référence : quand la racine est « / », la
+// source « répertoire » de Syft écrit « usr/bin/x » là où l'index écrit « /usr/bin/x ».
+func rooted(cs []sbom.Component) []sbom.Component {
+	abs := func(p string) string {
+		if p == "" || strings.HasPrefix(p, "/") {
+			return p
+		}
+		return "/" + p
+	}
+	for _, c := range cs {
+		for i, l := range c.Locations {
+			c.Locations[i].Path, c.Locations[i].AccessPath = abs(l.Path), abs(l.AccessPath)
+		}
+	}
+	return cs
+}
+
 // executableMIMETypes sont les types MIME des exécutables pour Syft
 // (internal/mimetype.ExecutableMIMETypeSet), les seuls que ses catalogueurs demandent.
 var executableMIMETypes = []string{
@@ -142,7 +159,7 @@ func checkParity(t *testing.T, s SyftScanner) []string {
 		t.Fatal(err)
 	}
 	gotComponents := decoded(t, got)
-	want, dropped := withoutUnreadBinaries(s.Root, decoded(t, ref), gotComponents)
+	want, dropped := withoutUnreadBinaries(s.Root, rooted(decoded(t, ref)), gotComponents)
 	for _, d := range dropped {
 		t.Logf("écart voulu (ADR 0055), binaire sans bit d'exécution : %s", d)
 	}
