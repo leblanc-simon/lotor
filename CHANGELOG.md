@@ -15,8 +15,13 @@ appliquées automatiquement, sans retour arrière.
   venaient de binaires Go sans bit d'exécution (cache de modules Go, corbeille), que
   l'index ne lit pas par décision (ADR 0055) : le test les écarte désormais de la
   référence en les nommant, et l'ADR et `docs/operations.md` documentent la règle.
-  L'inventaire des hôtes ne change pas. Il nomme aussi les composants dont un champ diffère ;
-  un écart de chemins d'accès par lien symbolique reste connu et documenté dans l'ADR.
+  L'inventaire des hôtes ne change pas de ce fait. Il nomme aussi les composants dont un
+  champ diffère.
+- Agent serveur : un fichier atteint à la fois par son chemin et par un lien symbolique
+  (`libavcodec.so.61` et `libavcodec.so`) est noté avec son chemin réel, comme le fait Syft,
+  et non plus avec le lien. Sur les hôtes concernés, l'empreinte de l'inventaire change : le
+  premier scan après la mise à jour de l'agent crée un nouvel instantané, avec les mêmes
+  composants.
 
 ## [0.3.4] - 2027-01-01
 

@@ -78,13 +78,16 @@ exécutables), des chemins précis et, pour Nix seulement, le parcours de toutes
   binaire dans la corbeille (`~/.local/share/Trash`). Aucun n'est un logiciel installé :
   l'écart est conservé. Lire le type MIME de tous les fichiers ordinaires pour les
   retrouver annulerait le gain de cet ADR (une ouverture par fichier de l'hôte).
-- **Écart non résolu constaté le 1er janvier 2027** sur `/` (poste de développement, 33 450
-  composants, mêmes purl des deux côtés) : l'empreinte diffère. Une vingtaine de composants
-  reconnus par leur binaire (Python, FFmpeg, krb5, Qt…) ont un autre chemin d'accès quand un
-  lien symbolique mène au fichier (l'index retient le lien, Syft le fichier réel), avec
-  parfois un emplacement de plus dans l'index ; et un module Go de `~/go` perd sa licence,
-  cause non recherchée. Même résultat avec Syft 1.57 et 1.58. Le test échoue donc encore sur
-  une telle racine ; il nomme les composants et les champs qui diffèrent.
+- **Écart corrigé le 1er janvier 2027** : quand un motif retient un fichier et un lien qui y
+  mène (`libavcodec.so` et `libavcodec.so.61`), l'index gardait le premier chemin parcouru,
+  souvent le lien ; Syft garde le chemin réel. Une vingtaine de composants reconnus par leur
+  binaire (Python, FFmpeg, krb5, Qt…) avaient ainsi un autre chemin d'accès. `FilesByGlob`
+  suit désormais l'ordre de Syft : motif par motif, chemins réels d'abord, puis par chemin
+  (`TestResolverGlobsMatchSyft` compare les deux résolveurs).
+- **Comparer une vraie racine, pas un sous-répertoire de `~/go`** : avec
+  `LOTOR_PARITY_ROOT=~/go`, la source de Syft trouve la licence d'un module par le motif
+  `**/go/pkg/mod/…`, comparé au chemin complet de la machine ; l'index ne voit que le chemin
+  depuis la racine demandée. L'écart disparaît dès que la racine contient `go/`.
 - Le résolveur dépend du contrat de `file.Resolver`, pas de l'implémentation interne de
   Syft : une montée de version de Syft qui ajouterait un catalogueur interrogeant
   d'autres types MIME que ceux des exécutables le contournerait. Le test de parité sur une

@@ -416,14 +416,16 @@ func TestResolverGlobs(t *testing.T) {
 	_, idx := fixture(t)
 	r := newIndexResolver(idx)
 	cases := map[string][]string{
-		// Le lien et sa cible correspondent : un seul fichier, atteint par le premier vu.
-		"**/libz.so*": {"/usr/lib/libz.so.1.3<" + "/usr/lib/libz.so.1"},
-		"**/*.jar":    {"/opt/app/v2/app.jar<" + "/opt/app/v2/app.jar"},
-		"/etc/os-*":   {"/etc/os-release<" + "/etc/os-release"},
-		"**/usr/lib":  nil, // répertoire
-		"**/*.log":    nil, // écarté
+		// Le lien et sa cible correspondent : un seul fichier, atteint par son chemin réel.
+		"**/libz.so*": {"/usr/lib/libz.so.1.3<" + "/usr/lib/libz.so.1.3"},
+		// Seul le lien correspond : il reste le chemin d'accès.
+		"**/libz.so.1": {"/usr/lib/libz.so.1.3<" + "/usr/lib/libz.so.1"},
+		"**/*.jar":     {"/opt/app/v2/app.jar<" + "/opt/app/v2/app.jar"},
+		"/etc/os-*":    {"/etc/os-release<" + "/etc/os-release"},
+		"**/usr/lib":   nil, // répertoire
+		"**/*.log":     nil, // écarté
 		// Répertoire parent fixé : seuls ses enfants directs, lien suivi et dédoublonné.
-		"**/go/pkg/mod/ex.com/m@v1.0.0/*": {"/opt/go/pkg/mod/ex.com/m@v1.0.0/LICENSE<" + "/opt/go/pkg/mod/ex.com/m@v1.0.0/COPYING"},
+		"**/go/pkg/mod/ex.com/m@v1.0.0/*": {"/opt/go/pkg/mod/ex.com/m@v1.0.0/LICENSE<" + "/opt/go/pkg/mod/ex.com/m@v1.0.0/LICENSE"},
 		"**/mod/ex.com/absent@v1/*":       nil,
 		"**/{tool,data.bin}":              {"/usr/bin/tool<" + "/usr/bin/tool", "/usr/share/data.bin<" + "/usr/share/data.bin"},
 	}
@@ -437,6 +439,69 @@ func TestResolverGlobs(t *testing.T) {
 	if locs, _ := r.FilesByGlob("**/*.jar", "/opt/app/**"); len(locs) != 1 {
 		t.Errorf("motifs combinés : %v", realPaths(locs))
 	}
+}
+
+// TestResolverGlobsMatchSyft : mêmes fichiers, mêmes chemins d'accès et même ordre que le
+// résolveur de la source « répertoire » de Syft, liens symboliques compris.
+func TestResolverGlobsMatchSyft(t *testing.T) {
+	root := t.TempDir()
+	for _, p := range []string{"usr/lib/liba.so.1.2", "usr/lib/libb.so.3", "usr/bin/python3.11", "opt/z/tool"} {
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, target := range map[string]string{
+		"usr/lib/liba.so": "liba.so.1", "usr/lib/liba.so.1": "liba.so.1.2", "usr/lib/libb.so": "libb.so.3",
+		"usr/bin/python": "python3", "usr/bin/python3": "python3.11", "usr/bin/atool": "../../opt/z/tool",
+	} {
+		if err := os.Symlink(target, filepath.Join(root, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := syft.GetSource(context.Background(), root, syft.DefaultGetSourceConfig().WithSources("dir").WithBasePath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	ref, err := src.FileResolver(source.SquashedScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx, err := buildIndex(context.Background(), root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := newIndexResolver(idx)
+	for _, patterns := range [][]string{
+		{"**/lib*.so*"}, {"**/lib*.so"}, {"**/liba.so.1"}, {"**/python*"}, {"**/python"}, {"**/*tool"}, {"**/atool"},
+		{"**/python3", "**/python*"}, {"**/libb.so", "**/lib*.so*"}, {"**/usr/lib/*"},
+	} {
+		want, err := ref.FilesByGlob(patterns...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := r.FilesByGlob(patterns...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w, g := accessPaths(want), accessPaths(got); len(w) == 0 || !slices.Equal(w, g) {
+			t.Errorf("FilesByGlob(%q) = %v ; Syft : %v", patterns, g, w)
+		}
+	}
+}
+
+// accessPaths renvoie « réel<accès » sans barre initiale, que les deux résolveurs
+// n'écrivent pas de la même façon.
+func accessPaths(locs []file.Location) []string {
+	var out []string
+	for _, l := range locs {
+		out = append(out, strings.TrimPrefix(l.RealPath, "/")+"<"+strings.TrimPrefix(l.AccessPath, "/"))
+	}
+	return out
 }
 
 func TestResolverMIMETypes(t *testing.T) {

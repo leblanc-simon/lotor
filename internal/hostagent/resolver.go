@@ -114,14 +114,20 @@ func (r *indexResolver) FilesByPath(paths ...string) ([]file.Location, error) {
 }
 
 // FilesByGlob renvoie les fichiers dont le chemin correspond à un motif, une seule fois
-// chacun ; un lien qui correspond est suivi jusqu'à son fichier réel.
+// chacun ; un lien qui correspond est suivi jusqu'à son fichier réel. L'ordre est celui de
+// Syft, car il décide du chemin d'accès gardé quand un fichier correspond aussi par un
+// lien : motif par motif, les chemins réels avant les liens, puis par chemin.
 func (r *indexResolver) FilesByGlob(patterns ...string) ([]file.Location, error) {
 	matchers := make([]globMatcher, 0, len(patterns))
 	for _, p := range patterns {
 		matchers = append(matchers, newGlobMatcher(p))
 	}
-	seen := map[int32]bool{}
-	out := make([]file.Location, 0)
+	type hit struct {
+		real int32
+		path string
+		link bool
+	}
+	hits := make([][]hit, len(matchers))
 	for i := range r.globCandidates(matchers) {
 		kind := r.idx.kind(i)
 		if kind == kindDir {
@@ -129,21 +135,39 @@ func (r *indexResolver) FilesByGlob(patterns ...string) ([]file.Location, error)
 		}
 		p := r.idx.path(i)
 		slash := strings.LastIndexByte(p, '/')
-		if !slices.ContainsFunc(matchers, func(g globMatcher) bool { return g.matchAt(p, slash) }) {
-			continue
-		}
-		real := i
-		if kind == kindSymlink {
-			var ok bool
-			if real, ok = r.idx.resolve(p, true); !ok || r.idx.kind(real) == kindDir {
+		real, resolved := i, kind != kindSymlink
+		for m, g := range matchers {
+			if !g.matchAt(p, slash) {
 				continue
 			}
+			if !resolved {
+				var ok bool
+				if real, ok = r.idx.resolve(p, true); !ok || r.idx.kind(real) == kindDir {
+					break
+				}
+				resolved = true
+			}
+			hits[m] = append(hits[m], hit{real: real, path: p, link: kind == kindSymlink})
 		}
-		if seen[real] {
-			continue
+	}
+	seen := map[int32]bool{}
+	out := make([]file.Location, 0)
+	for _, hs := range hits {
+		slices.SortFunc(hs, func(a, b hit) int {
+			if a.link != b.link {
+				if b.link {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(a.path, b.path)
+		})
+		for _, h := range hs {
+			if !seen[h.real] {
+				seen[h.real] = true
+				out = append(out, r.location(h.real, h.path))
+			}
 		}
-		seen[real] = true
-		out = append(out, r.location(real, p))
 	}
 	return out, nil
 }
