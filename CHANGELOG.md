@@ -8,20 +8,25 @@ appliquées automatiquement, sans retour arrière.
 
 ## [Non publié]
 
+## [0.3.5] - 2027-01-01
+
+Version corrective de l'agent serveur : les emplacements des composants sont notés avec le
+chemin réel du fichier quand un lien symbolique y mène aussi.
+
+**Mise à jour depuis 0.3.4** : aucune migration, aucun changement de configuration ni de l'API
+des agents. Seul l'agent serveur change ; le serveur et l'agent dépôt 0.3.4 restent valables.
+Sur les hôtes concernés, le premier scan après la mise à jour de l'agent crée un nouvel
+instantané : les composants sont les mêmes, seuls des emplacements changent.
+
 ### Corrigé
 
-- Agent serveur : le test de parité de l'index (`TestIndexSourceMatchesSyftDirectory`,
-  `LOTOR_PARITY_ROOT=/`) échouait sur un poste de développement. Les composants manquants
-  venaient de binaires Go sans bit d'exécution (cache de modules Go, corbeille), que
-  l'index ne lit pas par décision (ADR 0055) : le test les écarte désormais de la
-  référence en les nommant, et l'ADR et `docs/operations.md` documentent la règle.
-  L'inventaire des hôtes ne change pas de ce fait. Il nomme aussi les composants dont un
-  champ diffère.
 - Agent serveur : un fichier atteint à la fois par son chemin et par un lien symbolique
   (`libavcodec.so.61` et `libavcodec.so`) est noté avec son chemin réel, comme le fait Syft,
-  et non plus avec le lien. Sur les hôtes concernés, l'empreinte de l'inventaire change : le
-  premier scan après la mise à jour de l'agent crée un nouvel instantané, avec les mêmes
-  composants.
+  et non plus avec le lien. Sont concernés des composants reconnus par leur binaire : Python,
+  FFmpeg, krb5, Qt… ([#59](https://github.com/leblanc-simon/lotor/pull/59)).
+- Test de parité de l'agent serveur avec Syft (`LOTOR_PARITY_ROOT=/`) : il réussit de nouveau
+  sur un hôte réel. Il nomme les binaires sans bit d'exécution, que l'agent ignore par décision
+  (ADR 0055), et les composants dont un champ diffère ([#58](https://github.com/leblanc-simon/lotor/pull/58), [#59](https://github.com/leblanc-simon/lotor/pull/59)).
 
 ## [0.3.4] - 2027-01-01
 
@@ -608,7 +613,8 @@ arm64), paquets deb et rpm de l'agent serveur, sommes SHA-256. Installation :
   corrections ([grille](https://github.com/leblanc-simon/lotor/blob/main/docs/accessibilite/grille-rgaa-lot1.md),
   [#14](https://github.com/leblanc-simon/lotor/pull/14)).
 
-[Non publié]: https://github.com/leblanc-simon/lotor/compare/v0.3.4...HEAD
+[Non publié]: https://github.com/leblanc-simon/lotor/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.5
 [0.3.4]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.4
 [0.3.3]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.3
 [0.3.2]: https://github.com/leblanc-simon/lotor/releases/tag/v0.3.2
