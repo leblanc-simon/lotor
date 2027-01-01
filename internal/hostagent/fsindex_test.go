@@ -159,10 +159,43 @@ func checkParity(t *testing.T, s SyftScanner) []string {
 		}
 	}
 	if sbom.Fingerprint(want) != got.Fingerprint {
+		logDifferences(t, want, gotComponents)
 		t.Errorf("empreintes différentes (%d et %d composants)", got.Components, len(want))
 	}
 	t.Logf("%d composants", got.Components)
 	return dropped
+}
+
+// logDifferences nomme les composants de même purl dont un champ compté par l'empreinte
+// diffère, au plus vingt : sans lui, une empreinte différente ne dit pas où chercher.
+func logDifferences(t *testing.T, want, got []sbom.Component) {
+	t.Helper()
+	byPURL := map[string]sbom.Component{}
+	for _, c := range got {
+		byPURL[c.PURL] = c
+	}
+	n := 0
+	for _, w := range want {
+		g, ok := byPURL[w.PURL]
+		if !ok || sbom.Fingerprint([]sbom.Component{w}) == sbom.Fingerprint([]sbom.Component{g}) {
+			continue
+		}
+		if n++; n > 20 {
+			continue
+		}
+		t.Logf("différent : %s, licences %v et %v, %d et %d emplacements", w.PURL, w.Licenses, g.Licenses, len(w.Locations), len(g.Locations))
+		for _, l := range w.Locations {
+			if !slices.Contains(g.Locations, l) {
+				t.Logf("  absent de l'index : %+v", l)
+			}
+		}
+		for _, l := range g.Locations {
+			if !slices.Contains(w.Locations, l) {
+				t.Logf("  en trop dans l'index : %+v", l)
+			}
+		}
+	}
+	t.Logf("%d composants diffèrent", n)
 }
 
 // TestIndexSourceMatchesSyftDirectory : l'index donne le même inventaire, à l'empreinte
